@@ -13,7 +13,16 @@
 
 ---
 
+---
+
+### Aviso breve de propiedad intelectual para pie de página o comentarios
+
+> **Propiedad Intelectual:** José Gregorio Hernández Calderón (**System Gregory PC**) · **EUNIN-IA · Inteligencia / 인공 드 코어 라 쉬르** · **Partida de Nacimiento N# 0012**. Prohibida su reproducción, distribución o modificación sin autorización previa del autor.
+
+
+
 ## Arquitectura del Repositorio
+
 
 ```text
 EUNIN-IA/
@@ -49,8 +58,4 @@ Módulos PrincipalesPortal Central (index.html): Abre las ventanas operativas, c
 Propiedad Intelectual de José Gregorio Hernández Calderón (System Gregory PC) · Partida de Nacimiento N# 0012 · EUNIN-IA · Prohibida su reproducción sin autorización.
 ---
 
-### Aviso breve de propiedad intelectual para pie de página o comentarios
 
-> **Propiedad Intelectual:** José Gregorio Hernández Calderón (**System Gregory PC**) · **EUNIN-IA · Inteligencia / 인공 드 코어 라 쉬르** · **Partida de Nacimiento N# 0012**. Prohibida su reproducción, distribución o modificación sin autorización previa del autor.
-
-Si quieres que agreguemos algún otro dato específico o sección adicional en el `README.md`, dime y lo ajustamos.
