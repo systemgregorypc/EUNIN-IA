@@ -19,7 +19,7 @@
 
 > **Propiedad Intelectual:** José Gregorio Hernández Calderón (**System Gregory PC**) · **EUNIN-IA · Inteligencia / 인공 드 코어 라 쉬르** · **Partida de Nacimiento N# 0012**. Prohibida su reproducción, distribución o modificación sin autorización previa del autor.
 
-
+2020-2026
 
 ## Arquitectura del Repositorio
 
