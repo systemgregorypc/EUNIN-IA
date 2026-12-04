@@ -132,9 +132,45 @@
       const box = document.getElementById("messages");
       const div = document.createElement("div");
       div.className = "msg " + (isUser ? "user" : "bot");
-      div.innerHTML = `<small>${sender}</small>${escapeHtml(text)}`; box.appendChild(div); box.scrollTop = box.scrollHeight; }  /** * Escapa caracteres especiales HTML para evitar inyección en el chat. */ function escapeHtml(str) { return String(str).replace(/[&<>"']/g, (m) => ({ "&": "&", "<": "<", ">": ">", '"': """, "'": "'" }[m])); }  /** * Sincroniza la telemetría viva del EuninBus y estado del cerebro propio. */ function updateTelemetry() { const brainEl = document.getElementById("telBrain"); if (window.EuninBrain) { const stats = window.EuninBrain.getStats ? window.EuninBrain.getStats() : null; brainEl.textContent = stats ? `Activo · ${stats.formulas} fórmulas · ${stats.diseno} diseños` : "Activo · Enlazado"; } else { brainEl.textContent = "Modo núcleo básico (sin eunin-brain.js)"; }  if (!window.EuninBus) return; const st = window.EuninBus.getState(); const rc2 = st.chip?.pins?.RC2_CCP1 \vert{}\vert{} {}; document.getElementById("telChip").textContent = `${st.chip?.model || "PIC16F877A"} · RC2: ${rc2.state ? "HIGH" : "LOW"} (${rc2.currentMa ?? 0} mA)`;
+      div.innerHTML = `<small>${sender}</small>${escapeHtml(text)}`;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    /**
+     * Escapa caracteres especiales HTML para evitar inyección en el chat.
+     */
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        "&": "&",
+        "<": "<",
+        ">": ">",
+        '"': """,
+        "'": "'"
+      }[m]));
+    }
+
+    /**
+     * Sincroniza la telemetría viva del EuninBus y estado del cerebro propio.
+     */
+    function updateTelemetry() {
+      const brainEl = document.getElementById("telBrain");
+      if (window.EuninBrain) {
+        const stats = window.EuninBrain.getStats ? window.EuninBrain.getStats() : null;
+        brainEl.textContent = stats
+          ? `Activo · ${stats.formulas} fórmulas · ${stats.diseno} diseños`
+          : "Activo · Enlazado";
+      } else {
+        brainEl.textContent = "Modo núcleo básico (sin eunin-brain.js)";
+      }
+
+      if (!window.EuninBus) return;
+      const st = window.EuninBus.getState();
+      const rc2 = st.chip?.pins?.RC2_CCP1 || {};
+      document.getElementById("telChip").textContent =
+        `${st.chip?.model || "PIC16F877A"} · RC2: ${rc2.state ? "HIGH" : "LOW"} (${rc2.currentMa ?? 0} mA)`;
       document.getElementById("telCad").textContent =
-        `${st.cad3d?.activePartId \vert{}\vert{} "foc_pcb"} · Despiece ${st.cad3d?.explodePct ?? 0}%`;
+        `${st.cad3d?.activePartId || "foc_pcb"} · Despiece ${st.cad3d?.explodePct ?? 0}%`;
       document.getElementById("telNeural").textContent =
         "[" + (st.neural?.weights || node.weights).map((w) => Number(w).toFixed(2)).join(", ") + "]";
     }
@@ -157,7 +193,7 @@
       // 1. Comandos de control directo del Bus de Hardware / CAD / Red Neuronal
       if (lower === "estado" || lower === "상태") {
         reply = lang === "ko"
-          ? `현재 상태: 3D 부품=${st.cad3d?.activePartId \vert{}\vert{} "foc_pcb"}, 가중치=[${node.weights.join(", ")}]`
+          ? `현재 상태: 3D 부품=${st.cad3d?.activePartId || "foc_pcb"}, 가중치=[${node.weights.join(", ")}]`
           : `Estado actual: Pieza 3D=${st.cad3d?.activePartId || "foc_pcb"}, Pesos w_ij=[${node.weights.join(", ")}]`;
       } else if (lower === "entrenar" || lower === "학습") {
         const res = node.learnStep([0.85, 0.40, 0.90], 0.92, null, "hybrid", "sigmoid");
