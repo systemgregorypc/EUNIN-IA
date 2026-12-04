@@ -267,4 +267,4 @@
       return salidas.join("\n\n");
     }
   };
-})(window);
+})(window);   
