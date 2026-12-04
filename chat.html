@@ -125,9 +125,6 @@
     const node = new NeuralNodeEngine({ weights: [0.65, -0.42, 0.88], theta: 0.15, alpha: 1.2, sigma: 0.15 });
     let lang = "es";
 
-    /**
-     * Agrega una burbuja de mensaje al contenedor de chat.
-     */
     function appendMsg(sender, text, isUser = false) {
       const box = document.getElementById("messages");
       const div = document.createElement("div");
@@ -137,9 +134,6 @@
       box.scrollTop = box.scrollHeight;
     }
 
-    /**
-     * Escapa caracteres especiales HTML para evitar inyección en el chat.
-     */
     function escapeHtml(str) {
       return String(str).replace(/[&<>"']/g, (m) => ({
         "&": "&",
@@ -150,9 +144,6 @@
       }[m]));
     }
 
-    /**
-     * Sincroniza la telemetría viva del EuninBus y estado del cerebro propio.
-     */
     function updateTelemetry() {
       const brainEl = document.getElementById("telBrain");
       if (window.EuninBrain) {
@@ -175,12 +166,6 @@
         "[" + (st.neural?.weights || node.weights).map((w) => Number(w).toFixed(2)).join(", ") + "]";
     }
 
-    /**
-     * Procesa la entrada del usuario combinando:
-     * 1) Comandos directos de hardware/bus (estado, entrenar, pieza)
-     * 2) Cerebro propio (window.EuninBrain: fórmulas, diseño, personalidad, memoria)
-     * 3) Cálculo neuronal de respaldo (node.computeInput / activate)
-     */
     async function processPrompt(rawText) {
       const text = rawText.trim();
       if (!text) return;
@@ -190,7 +175,6 @@
       const st = window.EuninBus ? window.EuninBus.getState() : {};
       let reply = "";
 
-      // 1. Comandos de control directo del Bus de Hardware / CAD / Red Neuronal
       if (lower === "estado" || lower === "상태") {
         reply = lang === "ko"
           ? `현재 상태: 3D 부품=${st.cad3d?.activePartId || "foc_pcb"}, 가중치=[${node.weights.join(", ")}]`
@@ -214,12 +198,10 @@
           ? "3D 스튜디오에 '작동 부품 열기' 명령을 전송했습니다."
           : "Orden enviada al Estudio CAD 3D: Abrir pieza trabajando.";
       } else {
-        // 2. Consultar el cerebro propio (core/eunin-brain.js) si está cargado
         if (window.EuninBrain && typeof window.EuninBrain.query === "function") {
           reply = await window.EuninBrain.query(text, st, lang);
         }
 
-        // 3. Si el cerebro propio no devolvió coincidencia, usar evaluación neuronal base
         if (!reply) {
           const { x } = node.computeInput([0.8, 0.5, 0.7], "hybrid");
           const y = node.activate(x, "sigmoid");
@@ -233,7 +215,6 @@
       updateTelemetry();
     }
 
-    // Eventos de interfaz
     document.getElementById("btnSend").addEventListener("click", () => {
       const inp = document.getElementById("chatInput");
       processPrompt(inp.value);
@@ -269,14 +250,12 @@
         : "Propiedad Intelectual de José Gregorio Hernández Calderón (System Gregory PC). Prohibida su reproducción sin autorización.";
     });
 
-    // Suscripción a eventos del bus
     if (window.EuninBus) {
       ["CHIP_PIN_UPDATE", "CAD_PART_UPDATE", "NEURAL_UPDATE", "STATE_SYNC"].forEach((ev) => {
         window.EuninBus.on(ev, updateTelemetry);
       });
     }
 
-    // Saludo inicial desde el cerebro propio o respaldo local
     const saludoInicial = (window.EuninBrain && window.EuninBrain.getGreeting)
       ? window.EuninBrain.getGreeting(lang)
       : "Núcleo local listo (100% offline). Escribe 'estado', 'entrenar' o 'pieza' para interactuar con el bus.";
