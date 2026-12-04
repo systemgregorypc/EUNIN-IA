@@ -17,10 +17,10 @@
 
       this.initialWeights = [...initialWeights];
       this.weights = [...initialWeights];
-      this.theta = toFiniteNumber(cfg.theta, 0.15); // Umbral Θi
+      this.theta = toFiniteNumber(cfg.theta, 0.15);
       const rawAlpha = toFiniteNumber(cfg.alpha, 1.0);
-      this.alpha = rawAlpha > 0 ? rawAlpha : 1.0;    // Parámetro a > 0
-      this.sigma = toFiniteNumber(cfg.sigma, 0.15); // Tasa σ
+      this.alpha = rawAlpha > 0 ? rawAlpha : 1.0;
+      this.sigma = toFiniteNumber(cfg.sigma, 0.15);
 
       this.lastInputProduct = 0;
       this.lastX = 0;
@@ -40,7 +40,6 @@
       return [...this.weights];
     }
 
-    // Función de entrada combinada (ponderación aditiva + núcleo multiplicativo)
     computeInput(inputs = [], mode = "hybrid") {
       const list = Array.isArray(inputs) ? inputs : [];
       let weightedSum = 0;
@@ -68,7 +67,7 @@
           : 0.7 * weightedSum + 0.3 * productTerm;
 
       this.lastInputProduct = Number(productTerm.toFixed(6));
-      this.lastX = Number((gIni - this.theta).toFixed(6)); // x = gini - Θi
+      this.lastX = Number((gIni - this.theta).toFixed(6));
 
       return {
         gIni: Number(gIni.toFixed(6)),
@@ -77,7 +76,6 @@
       };
     }
 
-    // Función de activación con parámetro a > 0 (sigmoidal paramétrica, tanh o escalón)
     activate(x, curveType = "sigmoid") {
       const valX = toFiniteNumber(x, 0);
       const a = this.alpha > 0 ? this.alpha : 1.0;
@@ -88,7 +86,6 @@
       } else if (curveType === "tanh") {
         out = Math.tanh(a * valX);
       } else {
-        // f(x) = 1 / (1 + exp(-a * x))
         const z = Math.max(-60, Math.min(60, -a * valX));
         out = 1 / (1 + Math.exp(z));
       }
@@ -97,7 +94,6 @@
       return this.lastOutput;
     }
 
-    // Aprendizaje: wij(t+1) = wij(t) + Δwij(t), con Δwij = σ * outj * (aqi - outi)
     learnStep(inputs = [], targetAq = 0, outI = null, mode = "hybrid", curveType = "sigmoid") {
       const list = Array.isArray(inputs) ? inputs : [];
       const { x } = this.computeInput(list, mode);
