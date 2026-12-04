@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EUNIN-IA · Portal Central (3D · Chips · Neuronal/VLSI · PC/USB)</title>
+  <style>
+    :root {
+      --bg: #080c14;
+      --panel: #111827;
+      --card: #162033;
+      --border: #26354d;
+      --text: #e6edf7;
+      --muted: #8fa1bc;
+      --accent: #00d4ff;
+      --accent2: #818cf8;
+      --ok: #10b981;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+
+    header {
+      background: var(--panel); border-bottom: 1px solid var(--border);
+      padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 12px;
+      justify-content: space-between; align-items: center;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand h1 { font-size: 18px; color: var(--accent); letter-spacing: 0.5px; }
+    .brand small { display: block; font-size: 11px; color: var(--muted); }
+
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, select, input[type="number"] {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      padding: 8px 12px; border-radius: 7px; font-size: 12px; cursor: pointer;
+    }
+    button:hover, select:hover { border-color: var(--accent); }
+    button.primary { background: #0369a1; border-color: var(--accent); font-weight: 600; }
+    button.ok { background: #065f46; border-color: var(--ok); font-weight: 600; }
+    button.purple { background: #3730a3; border-color: var(--accent2); font-weight: 600; }
+
+    main {
+      max-width: 1280px; width: 100%; margin: 0 auto; padding: 18px;
+      display: grid; grid-template-columns: 1fr 1.15fr; gap: 16px; flex: 1;
+    }
+    @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+
+    .col { display: flex; flex-direction: column; gap: 16px; }
+    .panel {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .panel h2 { font-size: 14px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.5px; }
+
+    .mod-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 560px) { .mod-grid { grid-template-columns: 1fr; } }
+    .mod-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+    }
+    .mod-card h3 { font-size: 14px; color: #fff; }
+    .mod-card p { font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+    .form-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 10px; color: var(--muted); text-transform: uppercase; }
+    .field input { width: 100%; cursor: text; }
+
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stat { background: var(--card); border: 1px solid var(--border); border-radius: 7px; padding: 10px; }
+    .stat span { display: block; font-size: 10px; color: var(--muted); }
+    .stat strong { font-size: 14px; color: var(--accent); }
+
+    pre {
+      background: #070a10; border: 1px solid var(--border); border-radius: 7px;
+      padding: 10px; font-size: 11px; color: #a5f3fc; overflow-x: auto; max-height: 185px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; line-height: 1.4;
+    }
+
+    .status-strip {
+      background: var(--card); border: 1px solid var(--border); border-radius: 7px;
+      padding: 9px 12px; font-size: 12px; color: var(--muted);
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    }
+    .status-strip strong { color: var(--ok); }
+
+    footer {
+      background: var(--panel); border-top: 1px solid var(--border);
+      padding: 10px 20px; font-size: 11px; color: var(--muted);
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    }
+  </style>
+
+  <script src="core/eunin-bus.js"></script>
+  <script src="core/storage-usb.js"></script>
+  <script src="core/i18n-es-ko.js"></script>
+  <script src="neural-vlsi/neural-engine.js"></script>
+  <script src="neural-vlsi/asic-vlsi-synth.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div>
+        <h1 id="mainTitle">EUNIN-IA · PORTAL SOBERANO OFFLINE</h1>
+        <small id="subTitle">System Gregory PC · 3D CAD · PIC16F87x · Motor Neuronal & ASIC/VLSI</small>
+      </div>
+    </div>
+
+    <div class="controls">
+      <select id="langSelect" aria-label="Idioma / 언어">
+        <option value="es">Español (ES)</option>
+        <option value="ko">한국어 (KO)</option>
+      </select>
+      <button id="btnLinkUsb">Vincular PC / USB</button>
+      <button id="btnSaveEunin" class="ok">Guardar .EUNIN</button>
+      <label style="background:var(--card); border:1px solid var(--border); padding:8px 12px; border-radius:7px; font-size:12px; cursor:pointer;">
+        <span id="lblLoadEunin">Cargar .EUNIN</span>
+        <input type="file" id="fileLoadEunin" accept=".eunin,.json" style="display:none;" />
+      </label>
+    </div>
+  </header>
+
+  <main>
+    <!-- Columna Izquierda: Módulos en Ventanas Sincronizadas y Estado del Bus -->
+    <div class="col">
+      <section class="panel">
+        <h2 id="lblModules">Ventanas Operativas Sincronizadas (EUNIN-Bus)</h2>
+        <div class="mod-grid">
+          <div class="mod-card">
+            <div>
+              <h3 id="m3dTitle">CAD 3D Studio</h3>
+              <p id="m3dDesc">Despiece 0–100%, planos 2D, GaN/SiC, mecánica y «Abrir pieza trabajando».</p>
+            </div>
+            <button class="primary" onclick="openWindow('cad-3d-studio/cad-3d-studio.html', 'EuninCad3D')">
+              <span id="m3dBtn">Abrir CAD 3D</span>
+            </button>
+          </div>
+
+          <div class="mod-card">
+            <div>
+              <h3 id="mChipTitle">Chip Studio (PIC16F87x)</h3>
+              <p id="mChipDesc">35 instrucciones RISC, ADC 10-bit, PWM, 25 mA y exportación .HEX.</p>
+            </div>
+            <button class="primary" onclick="openWindow('chip-studio/chip-studio.html', 'EuninChipStudio')">
+              <span id="mChipBtn">Abrir Chip Studio</span>
+            </button>
+          </div>
+
+          <div class="mod-card">
+            <div>
+              <h3 id="mChatTitle">Núcleo IA (chat.html)</h3>
+              <p id="mChatDesc">Interfaz conversacional y de asistencia técnica conectada al ecosistema.</p>
+            </div>
+            <button class="purple" onclick="openWindow('chat.html', 'EuninChat')">
+              <span id="mChatBtn">Abrir chat.html</span>
+            </button>
+          </div>
+
+          <div class="mod-card">
+            <div>
+              <h3 id="mUsbTitle">Puente USB & .HEX</h3>
+              <p id="mUsbDesc">Genera paquete Intel HEX directo para grabar microcontroladores vía ICSP.</p>
+            </div>
+            <button class="ok" id="btnQuickHex">
+              <span id="mUsbBtn">Exportar .HEX Base</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="status-strip">
+          <span>BUS: <strong id="busStateText">LISTO (OFFLINE)</strong></span>
+          <span>USB/CARPETA: <strong id="usbTargetText">NO VINCULADA</strong></span>
+          <span>PIN ACTIVO: <strong id="busPinText">RC2_CCP1</strong></span>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2 id="lblMicrodata">Microdatos Locales (neural-vlsi/microdatos.json)</h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <select id="microdataSelect" style="flex:1;"></select>
+          <button id="btnApplyMicrodata" class="primary">Cargar Patrón</button>
+        </div>
+        <pre id="microdataPreview">Cargando microdatos...</pre>
+      </section>
+    </div>
+
+    <!-- Columna Derecha: Motor Neuronal y Síntesis ASIC / VLSI -->
+    <div class="col">
+      <section class="panel">
+        <h2 id="lblNeural">Motor Neuronal (Θi, a > 0, Δwij) y Síntesis ASIC / VLSI</h2>
+
+        <div class="form-row">
+          <div class="field">
+            <label>Entradas in1, in2, in3</label>
+            <input type="text" id="inputsVec" value="0.85, 0.40, 0.90" />
+          </div>
+          <div class="field">
+            <label>Umbral Θi / Pendiente a</label>
+            <input type="text" id="thetaAlpha" value="0.15, 1.2" />
+          </div>
+          <div class="field">
+            <label>Objetivo aq_i / Tasa σ</label>
+            <input type="text" id="targetSigma" value="0.90, 0.15" />
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="btnInfer" class="primary">Evaluar Nodo</button>
+          <button id="btnTrainStep" class="ok">Entrenar Paso (Δwij)</button>
+          <button id="btnSynthVlsi" class="purple">Sintetizar ASIC / VLSI & LUT</button>
+        </div>
+
+        <div class="stats">
+          <div class="stat"><span>x = g_ini - Θi</span><strong id="outX">0.0000</strong></div>
+          <div class="stat"><span>SALIDA out_i</span><strong id="outY">0.0000</strong></div>
+          <div class="stat"><span>PESOS w_ij</span><strong id="outW">[0.65, -0.42, 0.88]</strong></div>
+        </div>
+
+        <pre id="vlsiOutput">// Resultado de síntesis ASIC / VLSI y tabla LUT aparecerá aquí</pre>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <span id="ipText">Propiedad Intelectual de José Gregorio Hernández Calderón (System Gregory PC). Prohibida su reproducción sin autorización.</span>
+    <span>EUNIN-IA · 100% OFFLINE</span>
+  </footer>
+
+  <script>
+    const neural = new NeuralNodeEngine({ weights: [0.65, -0.42, 0.88], theta: 0.15, alpha: 1.2, sigma: 0.15 });
+    const vlsiSynth = new AsicVlsiSynthesizer();
+    let microdataList = [];
+    let currentLang = "es";
+
+    function openWindow(url, winName) {
+      window.open(url, winName, "width=1180,height=760,resizable=yes,scrollbars=yes");
+    }
+
+    function parseNumList(str, fallback = []) {
+      const arr = String(str || "")
+        .split(",")
+        .map((s) => Number(s.trim()))
+        .filter((n) => !Number.isNaN(n));
+      return arr.length ? arr : fallback;
+    }
+
+    function syncInputsToEngine() {
+      const [th, al] = parseNumList(document.getElementById("thetaAlpha").value, [0.15, 1.2]);
+      const [, sg] = parseNumList(document.getElementById("targetSigma").value, [0.9, 0.15]);
+      neural.theta = th;
+      neural.alpha = al > 0 ? al : 1.0;
+      neural.sigma = sg;
+      return parseNumList(document.getElementById("inputsVec").value, [0.85, 0.4, 0.9]);
+    }
+
+    function updateNeuralStats(xVal, yVal) {
+      document.getElementById("outX").textContent = Number(xVal).toFixed(4);
+      document.getElementById("outY").textContent = Number(yVal).toFixed(4);
+      document.getElementById("outW").textContent = "[" + neural.weights.map((w) => w.toFixed(2)).join(", ") + "]";
+
+      if (window.EuninBus) {
+        window.EuninBus.publish("NEURAL_UPDATE", {
+          theta: neural.theta,
+          alpha: neural.alpha,
+          sigma: neural.sigma,
+          weights: [...neural.weights],
+          lastDeltaW: neural.lastDeltaW
+        });
+      }
+    }
+
+    document.getElementById("btnInfer").addEventListener("click", () => {
+      const vec = syncInputsToEngine();
+      const { x } = neural.computeInput(vec, "hybrid");
+      const y = neural.activate(x, "sigmoid");
+      updateNeuralStats(x, y);
+    });
+
+    document.getElementById("btnTrainStep").addEventListener("click", () => {
+      const vec = syncInputsToEngine();
+      const [aq] = parseNumList(document.getElementById("targetSigma").value, [0.9, 0.15]);
+      const res = neural.learnStep(vec, aq, null, "hybrid", "sigmoid");
+      updateNeuralStats(res.x, res.outI);
+      document.getElementById("vlsiOutput").textContent =
+        `Aprendizaje Δwij aplicado:\nΔw = [${res.deltaWeights.join(", ")}]\nNuevo w_ij = [${res.weights.join(", ")}]`;
+    });
+
+    document.getElementById("btnSynthVlsi").addEventListener("click", () => {
+      syncInputsToEngine();
+      const spec = vlsiSynth.buildVlsiCellSpec("EUNIN_NEURON_ASIC_01", neural.weights, neural.theta, neural.alpha);
+      const lut = vlsiSynth.generateLogicLut16(neural, "sigmoid").slice(0, 6);
+      document.getElementById("vlsiOutput").textContent =
+        spec.verilogSketch + "\n\n// Muestra LUT 8-bit (primeras 6 entradas):\n" + JSON.stringify(lut, null, 2);
+    });
+
+    document.getElementById("btnLinkUsb").addEventListener("click", async () => {
+      const res = await window.EuninStorageUSB.connectUSBOrFolder();
+      if (res.ok) {
+        document.getElementById("usbTargetText").textContent = res.folderName;
+      } else {
+        alert(res.message || "Puedes guardar o cargar archivos .eunin / .hex directamente.");
+      }
+    });
+
+    document.getElementById("btnSaveEunin").addEventListener("click", async () => {
+      const res = await window.EuninStorageUSB.saveProject("eunin_ia_sesion.eunin", {
+        neuralMicrodata: microdataList
+      });
+      document.getElementById("usbTargetText").textContent = res.target;
+    });
+
+    document.getElementById("fileLoadEunin").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const pkg = await window.EuninStorageUSB.loadProjectFromFile(file);
+        document.getElementById("usbTargetText").textContent = file.name;
+        if (pkg.state && pkg.state.neural && Array.isArray(pkg.state.neural.weights)) {
+          neural.weights = [...pkg.state.neural.weights];
+          updateNeuralStats(neural.lastX, neural.lastOutput);
+        }
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+
+    document.getElementById("btnQuickHex").addEventListener("click", () => {
+      window.EuninStorageUSB.exportIntelHex("eunin_ia_base.hex", [0x30, 0x00, 0x14, 0x87, 0x28, 0x00]);
+    });
+
+    function applyLang(lang) {
+      currentLang = lang === "ko" ? "ko" : "es";
+      const isKo = currentLang === "ko";
+      window.EuninBus && window.EuninBus.setLanguage(currentLang);
+
+      document.getElementById("mainTitle").textContent = isKo
+        ? "EUNIN-IA · 오프라인 통합 포털"
+        : "EUNIN-IA · PORTAL SOBERANO OFFLINE";
+      document.getElementById("lblModules").textContent = isKo
+        ? "동기화된 작업 창 (EUNIN-Bus)"
+        : "Ventanas Operativas Sincronizadas (EUNIN-Bus)";
+      document.getElementById("lblNeural").textContent = isKo
+        ? "신경망 엔진 (Θi, a > 0, Δwij) 및 ASIC / VLSI 합성"
+        : "Motor Neuronal (Θi, a > 0, Δwij) y Síntesis ASIC / VLSI";
+      document.getElementById("lblMicrodata").textContent = isKo
+        ? "로컬 마이크로데이터 (neural-vlsi/microdatos.json)"
+        : "Microdatos Locales (neural-vlsi/microdatos.json)";
+      document.getElementById("ipText").textContent = isKo
+        ? "지식재산권: José Gregorio Hernández Calderón (System Gregory PC). 무단 복제 및 배포 금지."
+        : "Propiedad Intelectual de José Gregorio Hernández Calderón (System Gregory PC). Prohibida su reproducción sin autorización.";
+
+      renderMicrodataDropdown();
+    }
+
+    function renderMicrodataDropdown() {
+      const sel = document.getElementById("microdataSelect");
+      sel.innerHTML = "";
+      microdataList.forEach((item, i) => {
+        const opt = document.createElement("option");
+        opt.value = i;
+        opt.textContent = `${item.id} · ${currentLang === "ko" ? item.domain_ko : item.domain_es}`;
+        sel.appendChild(opt);
+      });
+      if (microdataList.length) {
+        document.getElementById("microdataPreview").textContent = JSON.stringify(microdataList[sel.value || 0], null, 2);
+      }
+    }
+
+    document.getElementById("langSelect").addEventListener("change", (e) => applyLang(e.target.value));
+
+    document.getElementById("microdataSelect").addEventListener("change", (e) => {
+      const rec = microdataList[Number(e.target.value) || 0];
+      if (rec) document.getElementById("microdataPreview").textContent = JSON.stringify(rec, null, 2);
+    });
+
+    document.getElementById("btnApplyMicrodata").addEventListener("click", () => {
+      const rec = microdataList[Number(document.getElementById("microdataSelect").value) || 0];
+      if (!rec) return;
+      document.getElementById("inputsVec").value = rec.inputs.join(", ");
+      const [, sg] = parseNumList(document.getElementById("targetSigma").value, [0.9, 0.15]);
+      document.getElementById("targetSigma").value = `${rec.target_aq}, ${sg}`;
+      const vec = syncInputsToEngine();
+      const { x } = neural.computeInput(vec, "hybrid");
+      const y = neural.activate(x, "sigmoid");
+      updateNeuralStats(x, y);
+    });
+
+    if (window.EuninBus) {
+      window.EuninBus.on("CHIP_PIN_UPDATE", (payload) => {
+        if (payload && payload.pin) {
+          document.getElementById("busPinText").textContent =
+            `${payload.pin} (${payload.data?.state ? "HIGH" : "LOW"} · ${payload.data?.currentMa ?? 0} mA)`;
+        }
+      });
+    }
+
+    fetch("neural-vlsi/microdatos.json")
+      .then((r) => r.json())
+      .then((data) => {
+        microdataList = Array.isArray(data.records) ? data.records : [];
+        renderMicrodataDropdown();
+      })
+      .catch(() => {
+        document.getElementById("microdataPreview").textContent = "Abre index.html desde servidor local o sube microdatos.json.";
+      });
+  </script>
+</body>
+</html>
