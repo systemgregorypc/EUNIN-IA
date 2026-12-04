@@ -1,0 +1,37 @@
+# Archivos del sistema operativo
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Editores y entornos de desarrollo (VS Code, etc.)
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+
+# Archivos temporales, respaldos y registros locales
+*.log
+*.tmp
+*.temp
+*.bak
+*.old
+
+# Sesiones o exportaciones locales de prueba (.EUNIN) si no quieres subir pruebas
+# Si quieres subir proyectos ejemplo, borra o comenta las dos líneas de abajo:
+*.eunin
+!ejemplo_*.eunin
+
+# Dependencias o builds (por si luego agregas herramientas Node, Python o compiladores)
+node_modules/
+dist/
+build/
+__pycache__/
+*.pyc
+
+# Archivos sensibles o claves locales (por seguridad, nunca subir credenciales)
+.env
+.env.*
+*.key
+*.pem
