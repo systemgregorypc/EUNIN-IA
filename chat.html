@@ -76,10 +76,13 @@
     }
   </style>
 
+  <!-- Módulos del núcleo EUNIN-IA -->
   <script src="core/eunin-bus.js"></script>
   <script src="core/storage-usb.js"></script>
   <script src="core/i18n-es-ko.js"></script>
   <script src="neural-vlsi/neural-engine.js"></script>
+  <!-- Cerebro propio: fórmulas, criterios de diseño y personalidad -->
+  <script src="core/eunin-brain.js"></script>
 </head>
 <body>
   <header>
@@ -98,7 +101,7 @@
     <section class="chat-box">
       <div id="messages"></div>
       <div class="input-bar">
-        <input type="text" id="chatInput" placeholder="Escribe 'estado', 'entrenar', 'pieza' o tu consulta..." />
+        <input type="text" id="chatInput" placeholder="Escribe 'estado', 'entrenar', 'pieza', 'ohm' o 'guardar: nota'..." />
         <button id="btnSend" class="primary">Enviar</button>
       </div>
     </section>
@@ -108,7 +111,8 @@
       <div class="kv"><span>PIN / CHIP PIC16F87x</span><strong id="telChip">RC2_CCP1 · Esperando pulso</strong></div>
       <div class="kv"><span>ESTUDIO CAD 3D</span><strong id="telCad">foc_pcb · Despiece 0%</strong></div>
       <div class="kv"><span>RED NEURONAL (w_ij)</span><strong id="telNeural">[0.65, -0.42, 0.88]</strong></div>
-      <div class="kv"><span>COMANDOS RÁPIDOS</span><strong style="color:var(--text); font-weight:400;">estado · entrenar · pieza</strong></div>
+      <div class="kv"><span>CEREBRO PROPIO (EUNIN-BRAIN)</span><strong id="telBrain">Verificando módulo...</strong></div>
+      <div class="kv"><span>COMANDOS RÁPIDOS</span><strong style="color:var(--text); font-weight:400;">estado · entrenar · pieza · guardar:</strong></div>
     </aside>
   </main>
 
@@ -117,50 +121,45 @@
   </footer>
 
   <script>
+    // Inicializar nodo neuronal VLSI
     const node = new NeuralNodeEngine({ weights: [0.65, -0.42, 0.88], theta: 0.15, alpha: 1.2, sigma: 0.15 });
     let lang = "es";
 
+    /**
+     * Agrega una burbuja de mensaje al contenedor de chat.
+     */
     function appendMsg(sender, text, isUser = false) {
       const box = document.getElementById("messages");
       const div = document.createElement("div");
       div.className = "msg " + (isUser ? "user" : "bot");
-      div.innerHTML = `<small>${sender}</small>${escapeHtml(text)}`;
-      box.appendChild(div);
-      box.scrollTop = box.scrollHeight;
-    }
-
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, (m) => ({
-        "&": "&", "<": "<", ">": ">", '"': """, "'": "'"
-      }[m]));
-    }
-
-    function updateTelemetry() {
-      if (!window.EuninBus) return;
-      const st = window.EuninBus.getState();
-      const rc2 = st.chip?.pins?.RC2_CCP1 || {};
-      document.getElementById("telChip").textContent =
-        `${st.chip?.model || "PIC16F877A"} · RC2: ${rc2.state ? "HIGH" : "LOW"} (${rc2.currentMa ?? 0} mA)`;
+      div.innerHTML = `<small>${sender}</small>${escapeHtml(text)}`; box.appendChild(div); box.scrollTop = box.scrollHeight; }  /** * Escapa caracteres especiales HTML para evitar inyección en el chat. */ function escapeHtml(str) { return String(str).replace(/[&<>"']/g, (m) => ({ "&": "&", "<": "<", ">": ">", '"': """, "'": "'" }[m])); }  /** * Sincroniza la telemetría viva del EuninBus y estado del cerebro propio. */ function updateTelemetry() { const brainEl = document.getElementById("telBrain"); if (window.EuninBrain) { const stats = window.EuninBrain.getStats ? window.EuninBrain.getStats() : null; brainEl.textContent = stats ? `Activo · ${stats.formulas} fórmulas · ${stats.diseno} diseños` : "Activo · Enlazado"; } else { brainEl.textContent = "Modo núcleo básico (sin eunin-brain.js)"; }  if (!window.EuninBus) return; const st = window.EuninBus.getState(); const rc2 = st.chip?.pins?.RC2_CCP1 \vert{}\vert{} {}; document.getElementById("telChip").textContent = `${st.chip?.model || "PIC16F877A"} · RC2: ${rc2.state ? "HIGH" : "LOW"} (${rc2.currentMa ?? 0} mA)`;
       document.getElementById("telCad").textContent =
-        `${st.cad3d?.activePartId || "foc_pcb"} · Despiece ${st.cad3d?.explodePct ?? 0}%`;
+        `${st.cad3d?.activePartId \vert{}\vert{} "foc_pcb"} · Despiece ${st.cad3d?.explodePct ?? 0}%`;
       document.getElementById("telNeural").textContent =
         "[" + (st.neural?.weights || node.weights).map((w) => Number(w).toFixed(2)).join(", ") + "]";
     }
 
-    function processPrompt(rawText) {
+    /**
+     * Procesa la entrada del usuario combinando:
+     * 1) Comandos directos de hardware/bus (estado, entrenar, pieza)
+     * 2) Cerebro propio (window.EuninBrain: fórmulas, diseño, personalidad, memoria)
+     * 3) Cálculo neuronal de respaldo (node.computeInput / activate)
+     */
+    async function processPrompt(rawText) {
       const text = rawText.trim();
       if (!text) return;
       appendMsg(lang === "ko" ? "사용자" : "Tú", text, true);
 
       const lower = text.toLowerCase();
+      const st = window.EuninBus ? window.EuninBus.getState() : {};
       let reply = "";
 
-      if (lower.includes("estado") || lower.includes("상태")) {
-        const st = window.EuninBus ? window.EuninBus.getState() : {};
+      // 1. Comandos de control directo del Bus de Hardware / CAD / Red Neuronal
+      if (lower === "estado" || lower === "상태") {
         reply = lang === "ko"
-          ? `현재 상태: 3D 부품=${st.cad3d?.activePartId || "foc_pcb"}, 가중치=[${node.weights.join(", ")}]`
+          ? `현재 상태: 3D 부품=${st.cad3d?.activePartId \vert{}\vert{} "foc_pcb"}, 가중치=[${node.weights.join(", ")}]`
           : `Estado actual: Pieza 3D=${st.cad3d?.activePartId || "foc_pcb"}, Pesos w_ij=[${node.weights.join(", ")}]`;
-      } else if (lower.includes("entren") || lower.includes("학습")) {
+      } else if (lower === "entrenar" || lower === "학습") {
         const res = node.learnStep([0.85, 0.40, 0.90], 0.92, null, "hybrid", "sigmoid");
         window.EuninBus && window.EuninBus.publish("NEURAL_UPDATE", {
           weights: [...res.weights],
@@ -170,7 +169,7 @@
           ? `신경망 학습 완료: Δw=[${res.deltaWeights.join(", ")}], 새 가중치=[${res.weights.join(", ")}]`
           : `Paso de aprendizaje aplicado: Δw=[${res.deltaWeights.join(", ")}], Nuevos w_ij=[${res.weights.join(", ")}]`;
         updateTelemetry();
-      } else if (lower.includes("pieza") || lower.includes("부품")) {
+      } else if (lower === "pieza" || lower === "부품") {
         window.EuninBus && window.EuninBus.publish("CAD_PART_UPDATE", {
           activePartId: "foc_pcb",
           openWorkingPart: true
@@ -179,16 +178,26 @@
           ? "3D 스튜디오에 '작동 부품 열기' 명령을 전송했습니다."
           : "Orden enviada al Estudio CAD 3D: Abrir pieza trabajando.";
       } else {
-        const { x } = node.computeInput([0.8, 0.5, 0.7], "hybrid");
-        const y = node.activate(x, "sigmoid");
-        reply = lang === "ko"
-          ? `EUNIN-IA 로컬 응답: x=${x}, 출력=${y}. '상태', '학습', '부품' 명령을 사용해 보세요.`
-          : `Respuesta local EUNIN-IA: x=${x}, salida=${y}. Prueba escribir 'estado', 'entrenar' o 'pieza'.`;
+        // 2. Consultar el cerebro propio (core/eunin-brain.js) si está cargado
+        if (window.EuninBrain && typeof window.EuninBrain.query === "function") {
+          reply = await window.EuninBrain.query(text, st, lang);
+        }
+
+        // 3. Si el cerebro propio no devolvió coincidencia, usar evaluación neuronal base
+        if (!reply) {
+          const { x } = node.computeInput([0.8, 0.5, 0.7], "hybrid");
+          const y = node.activate(x, "sigmoid");
+          reply = lang === "ko"
+            ? `EUNIN-IA 로컬 응답: x=${x}, 출력=${y}. '상태', '학습', '부품' 명령을 사용해 보세요.`
+            : `Respuesta local EUNIN-IA: x=${x}, salida=${y}. Prueba escribir 'estado', 'entrenar', 'pieza' o una fórmula de tu cerebro propio.`;
+        }
       }
 
       appendMsg("EUNIN-IA", reply, false);
+      updateTelemetry();
     }
 
+    // Eventos de interfaz
     document.getElementById("btnSend").addEventListener("click", () => {
       const inp = document.getElementById("chatInput");
       processPrompt(inp.value);
@@ -224,16 +233,19 @@
         : "Propiedad Intelectual de José Gregorio Hernández Calderón (System Gregory PC). Prohibida su reproducción sin autorización.";
     });
 
+    // Suscripción a eventos del bus
     if (window.EuninBus) {
       ["CHIP_PIN_UPDATE", "CAD_PART_UPDATE", "NEURAL_UPDATE", "STATE_SYNC"].forEach((ev) => {
         window.EuninBus.on(ev, updateTelemetry);
       });
     }
 
-    appendMsg(
-      "EUNIN-IA",
-      "Núcleo local listo (100% offline). Escribe 'estado', 'entrenar' o 'pieza' para interactuar con el bus."
-    );
+    // Saludo inicial desde el cerebro propio o respaldo local
+    const saludoInicial = (window.EuninBrain && window.EuninBrain.getGreeting)
+      ? window.EuninBrain.getGreeting(lang)
+      : "Núcleo local listo (100% offline). Escribe 'estado', 'entrenar' o 'pieza' para interactuar con el bus.";
+
+    appendMsg("EUNIN-IA", saludoInicial);
     updateTelemetry();
   </script>
 </body>
