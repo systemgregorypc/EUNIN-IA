@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EUNIN-IA · Chat & Núcleo Local (ES / 한국어)</title>
+  <style>
+    :root {
+      --bg: #080c14;
+      --panel: #111827;
+      --card: #162033;
+      --border: #26354d;
+      --text: #e6edf7;
+      --muted: #8fa1bc;
+      --accent: #00d4ff;
+      --ok: #10b981;
+      --user: #1d4ed8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; }
+
+    header {
+      background: var(--panel); border-bottom: 1px solid var(--border);
+      padding: 12px 18px; display: flex; flex-wrap: wrap; gap: 10px;
+      justify-content: space-between; align-items: center;
+    }
+    h1 { font-size: 16px; color: var(--accent); }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, select, input[type="text"] {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      padding: 8px 11px; border-radius: 7px; font-size: 12px;
+    }
+    button { cursor: pointer; }
+    button:hover, select:hover { border-color: var(--accent); }
+    button.primary { background: #0369a1; border-color: var(--accent); font-weight: 600; }
+    button.ok { background: #065f46; border-color: var(--ok); font-weight: 600; }
+
+    main {
+      flex: 1; display: grid; grid-template-columns: 1.5fr 0.85fr;
+      gap: 14px; padding: 14px; overflow: hidden;
+    }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; overflow: auto; } }
+
+    .chat-box {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    #messages {
+      flex: 1; padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+    }
+    .msg {
+      max-width: 85%; padding: 10px 13px; border-radius: 9px; font-size: 13px;
+      line-height: 1.45; white-space: pre-wrap;
+    }
+    .msg.bot { background: var(--card); border: 1px solid var(--border); align-self: flex-start; }
+    .msg.user { background: var(--user); color: #fff; align-self: flex-end; }
+    .msg small { display: block; font-size: 10px; opacity: 0.75; margin-bottom: 4px; }
+
+    .input-bar {
+      border-top: 1px solid var(--border); padding: 10px; display: flex; gap: 8px; background: #0c121d;
+    }
+    .input-bar input { flex: 1; cursor: text; }
+
+    .side {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+      padding: 14px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto;
+    }
+    .side h2 { font-size: 13px; color: var(--accent); text-transform: uppercase; }
+    .kv { background: var(--card); border: 1px solid var(--border); border-radius: 7px; padding: 9px; font-size: 12px; }
+    .kv span { display: block; font-size: 10px; color: var(--muted); }
+    .kv strong { color: var(--ok); }
+
+    footer {
+      background: var(--panel); border-top: 1px solid var(--border);
+      padding: 8px 18px; font-size: 11px; color: var(--muted);
+    }
+  </style>
+
+  <script src="core/eunin-bus.js"></script>
+  <script src="core/storage-usb.js"></script>
+  <script src="core/i18n-es-ko.js"></script>
+  <script src="neural-vlsi/neural-engine.js"></script>
+</head>
+<body>
+  <header>
+    <h1 id="titleChat">EUNIN-IA · Chat Local & Bus de Hardware</h1>
+    <div class="controls">
+      <select id="langSelect">
+        <option value="es">Español (ES)</option>
+        <option value="ko">한국어 (KO)</option>
+      </select>
+      <button id="btnAbrirPieza" class="primary">Abrir pieza trabajando (3D)</button>
+      <button id="btnGuardarChat" class="ok">Guardar .EUNIN</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="chat-box">
+      <div id="messages"></div>
+      <div class="input-bar">
+        <input type="text" id="chatInput" placeholder="Escribe 'estado', 'entrenar', 'pieza' o tu consulta..." />
+        <button id="btnSend" class="primary">Enviar</button>
+      </div>
+    </section>
+
+    <aside class="side">
+      <h2 id="lblTelemetry">Telemetría Viva (EUNIN-Bus)</h2>
+      <div class="kv"><span>PIN / CHIP PIC16F87x</span><strong id="telChip">RC2_CCP1 · Esperando pulso</strong></div>
+      <div class="kv"><span>ESTUDIO CAD 3D</span><strong id="telCad">foc_pcb · Despiece 0%</strong></div>
+      <div class="kv"><span>RED NEURONAL (w_ij)</span><strong id="telNeural">[0.65, -0.42, 0.88]</strong></div>
+      <div class="kv"><span>COMANDOS RÁPIDOS</span><strong style="color:var(--text); font-weight:400;">estado · entrenar · pieza</strong></div>
+    </aside>
+  </main>
+
+  <footer id="ipFooter">
+    Propiedad Intelectual de José Gregorio Hernández Calderón (System Gregory PC). Prohibida su reproducción sin autorización.
+  </footer>
+
+  <script>
+    const node = new NeuralNodeEngine({ weights: [0.65, -0.42, 0.88], theta: 0.15, alpha: 1.2, sigma: 0.15 });
+    let lang = "es";
+
+    function appendMsg(sender, text, isUser = false) {
+      const box = document.getElementById("messages");
+      const div = document.createElement("div");
+      div.className = "msg " + (isUser ? "user" : "bot");
+      div.innerHTML = `<small>${sender}</small>${escapeHtml(text)}`;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        "&": "&", "<": "<", ">": ">", '"': """, "'": "'"
+      }[m]));
+    }
+
+    function updateTelemetry() {
+      if (!window.EuninBus) return;
+      const st = window.EuninBus.getState();
+      const rc2 = st.chip?.pins?.RC2_CCP1 || {};
+      document.getElementById("telChip").textContent =
+        `${st.chip?.model || "PIC16F877A"} · RC2: ${rc2.state ? "HIGH" : "LOW"} (${rc2.currentMa ?? 0} mA)`;
+      document.getElementById("telCad").textContent =
+        `${st.cad3d?.activePartId || "foc_pcb"} · Despiece ${st.cad3d?.explodePct ?? 0}%`;
+      document.getElementById("telNeural").textContent =
+        "[" + (st.neural?.weights || node.weights).map((w) => Number(w).toFixed(2)).join(", ") + "]";
+    }
+
+    function processPrompt(rawText) {
+      const text = rawText.trim();
+      if (!text) return;
+      appendMsg(lang === "ko" ? "사용자" : "Tú", text, true);
+
+      const lower = text.toLowerCase();
+      let reply = "";
+
+      if (lower.includes("estado") || lower.includes("상태")) {
+        const st = window.EuninBus ? window.EuninBus.getState() : {};
+        reply = lang === "ko"
+          ? `현재 상태: 3D 부품=${st.cad3d?.activePartId || "foc_pcb"}, 가중치=[${node.weights.join(", ")}]`
+          : `Estado actual: Pieza 3D=${st.cad3d?.activePartId || "foc_pcb"}, Pesos w_ij=[${node.weights.join(", ")}]`;
+      } else if (lower.includes("entren") || lower.includes("학습")) {
+        const res = node.learnStep([0.85, 0.40, 0.90], 0.92, null, "hybrid", "sigmoid");
+        window.EuninBus && window.EuninBus.publish("NEURAL_UPDATE", {
+          weights: [...res.weights],
+          lastDeltaW: res.deltaWeights
+        });
+        reply = lang === "ko"
+          ? `신경망 학습 완료: Δw=[${res.deltaWeights.join(", ")}], 새 가중치=[${res.weights.join(", ")}]`
+          : `Paso de aprendizaje aplicado: Δw=[${res.deltaWeights.join(", ")}], Nuevos w_ij=[${res.weights.join(", ")}]`;
+        updateTelemetry();
+      } else if (lower.includes("pieza") || lower.includes("부품")) {
+        window.EuninBus && window.EuninBus.publish("CAD_PART_UPDATE", {
+          activePartId: "foc_pcb",
+          openWorkingPart: true
+        });
+        reply = lang === "ko"
+          ? "3D 스튜디오에 '작동 부품 열기' 명령을 전송했습니다."
+          : "Orden enviada al Estudio CAD 3D: Abrir pieza trabajando.";
+      } else {
+        const { x } = node.computeInput([0.8, 0.5, 0.7], "hybrid");
+        const y = node.activate(x, "sigmoid");
+        reply = lang === "ko"
+          ? `EUNIN-IA 로컬 응답: x=${x}, 출력=${y}. '상태', '학습', '부품' 명령을 사용해 보세요.`
+          : `Respuesta local EUNIN-IA: x=${x}, salida=${y}. Prueba escribir 'estado', 'entrenar' o 'pieza'.`;
+      }
+
+      appendMsg("EUNIN-IA", reply, false);
+    }
+
+    document.getElementById("btnSend").addEventListener("click", () => {
+      const inp = document.getElementById("chatInput");
+      processPrompt(inp.value);
+      inp.value = "";
+      inp.focus();
+    });
+
+    document.getElementById("chatInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") document.getElementById("btnSend").click();
+    });
+
+    document.getElementById("btnAbrirPieza").addEventListener("click", () => {
+      processPrompt("pieza");
+    });
+
+    document.getElementById("btnGuardarChat").addEventListener("click", async () => {
+      const res = await window.EuninStorageUSB.saveProject("eunin_chat_sesion.eunin");
+      appendMsg("EUNIN-IA", "Guardado en: " + res.target, false);
+    });
+
+    document.getElementById("langSelect").addEventListener("change", (e) => {
+      lang = e.target.value;
+      const isKo = lang === "ko";
+      window.EuninBus && window.EuninBus.setLanguage(lang);
+      document.getElementById("titleChat").textContent = isKo
+        ? "EUNIN-IA · 로컬 채팅 및 하드웨어 버스"
+        : "EUNIN-IA · Chat Local & Bus de Hardware";
+      document.getElementById("lblTelemetry").textContent = isKo
+        ? "실시간 텔레메트리 (EUNIN-Bus)"
+        : "Telemetría Viva (EUNIN-Bus)";
+      document.getElementById("ipFooter").textContent = isKo
+        ? "지식재산권: José Gregorio Hernández Calderón (System Gregory PC). 무단 복제 및 배포 금지."
+        : "Propiedad Intelectual de José Gregorio Hernández Calderón (System Gregory PC). Prohibida su reproducción sin autorización.";
+    });
+
+    if (window.EuninBus) {
+      ["CHIP_PIN_UPDATE", "CAD_PART_UPDATE", "NEURAL_UPDATE", "STATE_SYNC"].forEach((ev) => {
+        window.EuninBus.on(ev, updateTelemetry);
+      });
+    }
+
+    appendMsg(
+      "EUNIN-IA",
+      "Núcleo local listo (100% offline). Escribe 'estado', 'entrenar' o 'pieza' para interactuar con el bus."
+    );
+    updateTelemetry();
+  </script>
+</body>
+</html>
