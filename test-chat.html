@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Prueba Chat EUNIN-IA</title>
+  <style>
+    body { background: #0b1120; color: #e2e8f0; font-family: sans-serif; padding: 20px; }
+    #log { background: #1e293b; padding: 12px; border-radius: 8px; min-height: 160px; white-space: pre-wrap; margin-bottom: 12px; }
+    input { padding: 8px; width: 260px; }
+    button { padding: 8px 14px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h3>Prueba directa de cálculo (v=12 r=470)</h3>
+  <div id="log">Listo. Escribe v=12 r=470 y pulsa Enviar.</div>
+  <input id="txt" type="text" value="v=12 r=470" />
+  <button id="sendBtn">Enviar</button>
+
+  <script>
+    function resolver(entrada) {
+      const s = entrada.toLowerCase();
+      const mv = s.match(/\bv\s*=\s*(\d+(?:\.\d+)?)/);
+      const mr = s.match(/\br\s*=\s*(\d+(?:\.\d+)?)/);
+      if (mv && mr) {
+        const v = parseFloat(mv[1]);
+        const r = parseFloat(mr[1]);
+        if (r > 0) {
+          const i = v / r;
+          const p = v * i;
+          return `V=${v}V, R=${r}Ω -> I=${i.toFixed(4)}A (${(i * 1000).toFixed(2)}mA), P=${p.toFixed(4)}W`;
+        }
+      }
+      return "No se detectó V y R válidos. Usa formato: v=12 r=470";
+    }
+
+    document.getElementById("sendBtn").addEventListener("click", () => {
+      const val = document.getElementById("txt").value.trim();
+      const log = document.getElementById("log");
+      log.textContent += `\nTú: ${val}\nEUNIN-IA: ${resolver(val)}`;
+    });
+  </script>
+</body>
+</html>
