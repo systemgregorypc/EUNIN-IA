@@ -1,0 +1,31 @@
+{
+  "dataset": "EUNIN-IA-MICRODATOS-BASE",
+  "version": "1.0",
+  "owner": "José Gregorio Hernández Calderón (System Gregory PC)",
+  "records": [
+    {
+      "id": "MD-01",
+      "domain_es": "Mecatrónica / Actuador BLDC",
+      "domain_ko": "메카트로닉스 / BLDC 액추에이터",
+      "inputs": [0.85, 0.40, 0.90],
+      "target_aq": 0.92,
+      "target_pin": "RC2_CCP1"
+    },
+    {
+      "id": "MD-02",
+      "domain_es": "Electrónica de Potencia GaN / ADC",
+      "domain_ko": "GaN 전력전자 / ADC 제어",
+      "inputs": [0.25, 0.15, 0.30],
+      "target_aq": 0.18,
+      "target_pin": "RA0_AN0"
+    },
+    {
+      "id": "MD-03",
+      "domain_es": "Reductor Mecánico / Carga Alta",
+      "domain_ko": "기계 감속기 / 고부하 상태",
+      "inputs": [0.70, 0.75, 0.65],
+      "target_aq": 0.78,
+      "target_pin": "RC2_CCP1"
+    }
+  ]
+}
