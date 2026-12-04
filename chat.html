@@ -121,8 +121,10 @@
   </footer>
 
   <script>
-    // Inicializar nodo neuronal VLSI
-    const node = new NeuralNodeEngine({ weights: [0.65, -0.42, 0.88], theta: 0.15, alpha: 1.2, sigma: 0.15 });
+    const defaultWeights = [0.65, -0.42, 0.88];
+    const node = typeof NeuralNodeEngine === "function"
+      ? new NeuralNodeEngine({ weights: defaultWeights, theta: 0.15, alpha: 1.2, sigma: 0.15 })
+      : null;
     let lang = "es";
 
     function appendMsg(sender, text, isUser = false) {
@@ -158,12 +160,13 @@
       if (!window.EuninBus) return;
       const st = window.EuninBus.getState();
       const rc2 = st.chip?.pins?.RC2_CCP1 || {};
+      const activeWeights = st.neural?.weights || (node ? node.weights : defaultWeights);
       document.getElementById("telChip").textContent =
         `${st.chip?.model || "PIC16F877A"} · RC2: ${rc2.state ? "HIGH" : "LOW"} (${rc2.currentMa ?? 0} mA)`;
       document.getElementById("telCad").textContent =
         `${st.cad3d?.activePartId || "foc_pcb"} · Despiece ${st.cad3d?.explodePct ?? 0}%`;
       document.getElementById("telNeural").textContent =
-        "[" + (st.neural?.weights || node.weights).map((w) => Number(w).toFixed(2)).join(", ") + "]";
+        "[" + activeWeights.map((w) => Number(w).toFixed(2)).join(", ") + "]";
     }
 
     async function processPrompt(rawText) {
@@ -176,19 +179,26 @@
       let reply = "";
 
       if (lower === "estado" || lower === "상태") {
+        const wList = node ? node.weights : defaultWeights;
         reply = lang === "ko"
-          ? `현재 상태: 3D 부품=${st.cad3d?.activePartId || "foc_pcb"}, 가중치=[${node.weights.join(", ")}]`
-          : `Estado actual: Pieza 3D=${st.cad3d?.activePartId || "foc_pcb"}, Pesos w_ij=[${node.weights.join(", ")}]`;
+          ? `현재 상태: 3D 부품=${st.cad3d?.activePartId || "foc_pcb"}, 가중치=[${wList.join(", ")}]`
+          : `Estado actual: Pieza 3D=${st.cad3d?.activePartId || "foc_pcb"}, Pesos w_ij=[${wList.join(", ")}]`;
       } else if (lower === "entrenar" || lower === "학습") {
-        const res = node.learnStep([0.85, 0.40, 0.90], 0.92, null, "hybrid", "sigmoid");
-        window.EuninBus && window.EuninBus.publish("NEURAL_UPDATE", {
-          weights: [...res.weights],
-          lastDeltaW: res.deltaWeights
-        });
-        reply = lang === "ko"
-          ? `신경망 학습 완료: Δw=[${res.deltaWeights.join(", ")}], 새 가중치=[${res.weights.join(", ")}]`
-          : `Paso de aprendizaje aplicado: Δw=[${res.deltaWeights.join(", ")}], Nuevos w_ij=[${res.weights.join(", ")}]`;
-        updateTelemetry();
+        if (node) {
+          const res = node.learnStep([0.85, 0.40, 0.90], 0.92, null, "hybrid", "sigmoid");
+          window.EuninBus && window.EuninBus.publish("NEURAL_UPDATE", {
+            weights: [...res.weights],
+            lastDeltaW: res.deltaWeights
+          });
+          reply = lang === "ko"
+            ? `신경망 학습 완료: Δw=[${res.deltaWeights.join(", ")}], 새 가중치=[${res.weights.join(", ")}]`
+            : `Paso de aprendizaje aplicado: Δw=[${res.deltaWeights.join(", ")}], Nuevos w_ij=[${res.weights.join(", ")}]`;
+          updateTelemetry();
+        } else {
+          reply = lang === "ko"
+            ? "neural-engine.js가 로드되지 않았습니다."
+            : "neural-engine.js no está cargado.";
+        }
       } else if (lower === "pieza" || lower === "부품") {
         window.EuninBus && window.EuninBus.publish("CAD_PART_UPDATE", {
           activePartId: "foc_pcb",
@@ -202,12 +212,16 @@
           reply = await window.EuninBrain.query(text, st, lang);
         }
 
-        if (!reply) {
+        if (!reply && node) {
           const { x } = node.computeInput([0.8, 0.5, 0.7], "hybrid");
           const y = node.activate(x, "sigmoid");
           reply = lang === "ko"
             ? `EUNIN-IA 로컬 응답: x=${x}, 출력=${y}. '상태', '학습', '부품' 명령을 사용해 보세요.`
             : `Respuesta local EUNIN-IA: x=${x}, salida=${y}. Prueba escribir 'estado', 'entrenar', 'pieza' o una fórmula de tu cerebro propio.`;
+        } else if (!reply) {
+          reply = lang === "ko"
+            ? "일치하는 명령이나 수식을 찾지 못했습니다."
+            : "No encontré coincidencia para ese texto. Prueba 'estado', 'ohm', 'foc_pcb' o 'v=12 r=470'.";
         }
       }
 
@@ -231,6 +245,10 @@
     });
 
     document.getElementById("btnGuardarChat").addEventListener("click", async () => {
+      if (!window.EuninStorageUSB || typeof window.EuninStorageUSB.saveProject !== "function") {
+        appendMsg("EUNIN-IA", "EuninStorageUSB no disponible en este contexto.", false);
+        return;
+      }
       const res = await window.EuninStorageUSB.saveProject("eunin_chat_sesion.eunin");
       appendMsg("EUNIN-IA", "Guardado en: " + res.target, false);
     });
