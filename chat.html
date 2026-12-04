@@ -131,19 +131,23 @@
       const box = document.getElementById("messages");
       const div = document.createElement("div");
       div.className = "msg " + (isUser ? "user" : "bot");
-      div.innerHTML = `<small>${sender}</small>${escapeHtml(text)}`;
+      div.innerHTML = "<small>" + escapeHtml(sender) + "</small>" + escapeHtml(text);
       box.appendChild(div);
       box.scrollTop = box.scrollHeight;
     }
 
     function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, (m) => ({
-        "&": "&",
-        "<": "<",
-        ">": ">",
-        '"': """,
-        "'": "'"
-      }[m]));
+      const amp = String.fromCharCode(38);
+      const lt = String.fromCharCode(60);
+      const gt = String.fromCharCode(62);
+      const quot = String.fromCharCode(34);
+      const apos = String.fromCharCode(39);
+      return String(str)
+        .split(amp).join(amp + "amp;")
+        .split(lt).join(amp + "lt;")
+        .split(gt).join(amp + "gt;")
+        .split(quot).join(amp + "quot;")
+        .split(apos).join(amp + "#39;");
     }
 
     function updateTelemetry() {
@@ -151,7 +155,7 @@
       if (window.EuninBrain) {
         const stats = window.EuninBrain.getStats ? window.EuninBrain.getStats() : null;
         brainEl.textContent = stats
-          ? `Activo · ${stats.formulas} fórmulas · ${stats.diseno} diseños`
+          ? "Activo · " + stats.formulas + " fórmulas · " + stats.diseno + " diseños"
           : "Activo · Enlazado";
       } else {
         brainEl.textContent = "Modo núcleo básico (sin eunin-brain.js)";
@@ -159,12 +163,17 @@
 
       if (!window.EuninBus) return;
       const st = window.EuninBus.getState();
-      const rc2 = st.chip?.pins?.RC2_CCP1 || {};
-      const activeWeights = st.neural?.weights || (node ? node.weights : defaultWeights);
+      const rc2 = st.chip && st.chip.pins && st.chip.pins.RC2_CCP1 ? st.chip.pins.RC2_CCP1 : {};
+      const activeWeights = (st.neural && st.neural.weights) || (node ? node.weights : defaultWeights);
+      const chipModel = (st.chip && st.chip.model) || "PIC16F877A";
+      const partId = (st.cad3d && st.cad3d.activePartId) || "foc_pcb";
+      const explodePct = (st.cad3d && st.cad3d.explodePct != null) ? st.cad3d.explodePct : 0;
+      const curMa = rc2.currentMa != null ? rc2.currentMa : 0;
+
       document.getElementById("telChip").textContent =
-        `${st.chip?.model || "PIC16F877A"} · RC2: ${rc2.state ? "HIGH" : "LOW"} (${rc2.currentMa ?? 0} mA)`;
+        chipModel + " · RC2: " + (rc2.state ? "HIGH" : "LOW") + " (" + curMa + " mA)";
       document.getElementById("telCad").textContent =
-        `${st.cad3d?.activePartId || "foc_pcb"} · Despiece ${st.cad3d?.explodePct ?? 0}%`;
+        partId + " · Despiece " + explodePct + "%";
       document.getElementById("telNeural").textContent =
         "[" + activeWeights.map((w) => Number(w).toFixed(2)).join(", ") + "]";
     }
@@ -176,23 +185,26 @@
 
       const lower = text.toLowerCase();
       const st = window.EuninBus ? window.EuninBus.getState() : {};
+      const partId = (st.cad3d && st.cad3d.activePartId) || "foc_pcb";
       let reply = "";
 
       if (lower === "estado" || lower === "상태") {
         const wList = node ? node.weights : defaultWeights;
         reply = lang === "ko"
-          ? `현재 상태: 3D 부품=${st.cad3d?.activePartId || "foc_pcb"}, 가중치=[${wList.join(", ")}]`
-          : `Estado actual: Pieza 3D=${st.cad3d?.activePartId || "foc_pcb"}, Pesos w_ij=[${wList.join(", ")}]`;
+          ? "현재 상태: 3D 부품=" + partId + ", 가중치=[" + wList.join(", ") + "]"
+          : "Estado actual: Pieza 3D=" + partId + ", Pesos w_ij=[" + wList.join(", ") + "]";
       } else if (lower === "entrenar" || lower === "학습") {
         if (node) {
           const res = node.learnStep([0.85, 0.40, 0.90], 0.92, null, "hybrid", "sigmoid");
-          window.EuninBus && window.EuninBus.publish("NEURAL_UPDATE", {
-            weights: [...res.weights],
-            lastDeltaW: res.deltaWeights
-          });
+          if (window.EuninBus) {
+            window.EuninBus.publish("NEURAL_UPDATE", {
+              weights: [...res.weights],
+              lastDeltaW: res.deltaWeights
+            });
+          }
           reply = lang === "ko"
-            ? `신경망 학습 완료: Δw=[${res.deltaWeights.join(", ")}], 새 가중치=[${res.weights.join(", ")}]`
-            : `Paso de aprendizaje aplicado: Δw=[${res.deltaWeights.join(", ")}], Nuevos w_ij=[${res.weights.join(", ")}]`;
+            ? "신경망 학습 완료: Δw=[" + res.deltaWeights.join(", ") + "], 새 가중치=[" + res.weights.join(", ") + "]"
+            : "Paso de aprendizaje aplicado: Δw=[" + res.deltaWeights.join(", ") + "], Nuevos w_ij=[" + res.weights.join(", ") + "]";
           updateTelemetry();
         } else {
           reply = lang === "ko"
@@ -200,10 +212,12 @@
             : "neural-engine.js no está cargado.";
         }
       } else if (lower === "pieza" || lower === "부품") {
-        window.EuninBus && window.EuninBus.publish("CAD_PART_UPDATE", {
-          activePartId: "foc_pcb",
-          openWorkingPart: true
-        });
+        if (window.EuninBus) {
+          window.EuninBus.publish("CAD_PART_UPDATE", {
+            activePartId: "foc_pcb",
+            openWorkingPart: true
+          });
+        }
         reply = lang === "ko"
           ? "3D 스튜디오에 '작동 부품 열기' 명령을 전송했습니다."
           : "Orden enviada al Estudio CAD 3D: Abrir pieza trabajando.";
@@ -213,11 +227,11 @@
         }
 
         if (!reply && node) {
-          const { x } = node.computeInput([0.8, 0.5, 0.7], "hybrid");
-          const y = node.activate(x, "sigmoid");
+          const calcIn = node.computeInput([0.8, 0.5, 0.7], "hybrid");
+          const y = node.activate(calcIn.x, "sigmoid");
           reply = lang === "ko"
-            ? `EUNIN-IA 로컬 응답: x=${x}, 출력=${y}. '상태', '학습', '부품' 명령을 사용해 보세요.`
-            : `Respuesta local EUNIN-IA: x=${x}, salida=${y}. Prueba escribir 'estado', 'entrenar', 'pieza' o una fórmula de tu cerebro propio.`;
+            ? "EUNIN-IA 로컬 응답: x=" + calcIn.x + ", 출력=" + y + ". '상태', '학습', '부품' 명령을 사용해 보세요."
+            : "Respuesta local EUNIN-IA: x=" + calcIn.x + ", salida=" + y + ". Prueba escribir 'estado', 'entrenar', 'pieza' o una fórmula de tu cerebro propio.";
         } else if (!reply) {
           reply = lang === "ko"
             ? "일치하는 명령이나 수식을 찾지 못했습니다."
@@ -256,7 +270,7 @@
     document.getElementById("langSelect").addEventListener("change", (e) => {
       lang = e.target.value;
       const isKo = lang === "ko";
-      window.EuninBus && window.EuninBus.setLanguage(lang);
+      if (window.EuninBus) window.EuninBus.setLanguage(lang);
       document.getElementById("titleChat").textContent = isKo
         ? "EUNIN-IA · 로컬 채팅 및 하드웨어 버스"
         : "EUNIN-IA · Chat Local & Bus de Hardware";
