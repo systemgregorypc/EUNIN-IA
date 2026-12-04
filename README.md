@@ -64,6 +64,43 @@ Chat IA (chat.html): Interfaz conversacional local vinculada al EuninBus, al cer
 Puente USB (bridge-usb/usb_pic_programmer.py): Verifica el checksum de archivos Intel .HEX y permite simular o enviar registros por puerto serie/USB hacia un programador ICSP
 
 
+
+## Comandos del Chat (chat.html)
+
+ 1. Control del Bus, CAD 3D y Red Neuronalestado / 상태 — Muestra la pieza 3D activa (foc_pcb) y los pesos actuales $w_{ij}$.entrenar / 학습 — Ejecuta un paso de aprendizaje híbrido ($\Delta w_{ij}$) y actualiza EuninBus.pieza / 부품 — Envía la orden al Estudio CAD 3D para abrir la pieza de trabajo activa.
+
+ 2. Consultas y Cálculos en el Cerebro Propio (core/eunin-brain.js)Fórmulas y criterios: escribe palabras clave como hibrido, sigmoide, aprendizaje, foc_pcb, pwm, rc2, ohm.Cálculo rápido de nodo híbrido:
+
+Cálculo rápido de nodo híbrido:
+ 
+e=0.8,0.5,0.7 w=0.65,-0.42,0.88 theta=0.15 alpha=1.2 sigma=0.15
+
+
+Cálculo eléctrico rápido (foc_pcb / PIC16F87x):
+
+v=12 r=470
+v=12 i=0.5
+p=6 v=12
+
+Memoria local en navegador:
+
+guardar: <nota o idea> — Guarda una nota nueva en el cerebro local.
+
+notas — Muestra las notas guardadas.
+
+## Uso Local (100% Offline)
+
+Descarga o clona el repositorio EUNIN-IA en tu PC o memoria USB.
+
+Abre index.html o chat.html en tu navegador (o sirve la carpeta con un servidor local para que fetch("neural-vlsi/microdatos.json") cargue sin restricciones de archivo local).
+
+Para validar un archivo .hex desde terminal:
+
+python bridge-usb/usb_pic_programmer.py pic16f87x_eunin.hex --dry-run
+
+Propiedad Intelectual de José Gregorio Hernández Calderón (System Gregory PC) · Partida de Nacimiento N# 0012 · EUNIN-IA (2020-2026) · Prohibida su reproducción sin autorización.
+
+
 ## Arquitectura del Repositorio
 
 ```text
