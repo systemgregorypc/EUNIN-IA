@@ -16,6 +16,54 @@
 
 ---
 
+
+## Módulos Principales
+
+Portal Central (index.html): Abre las ventanas operativas, carga patrones desde neural-vlsi/microdatos.json, evalúa y entrena nodos neuronales, sintetiza estructuras ASIC/VLSI y gestiona archivos .eunin y .hex.
+
+Núcleo y Cerebro Propio (core/):
+
+eunin-brain.js: Almacena la personalidad de EUNIN-IA, fórmulas de nodos híbridos (
+α,σ,θ), parámetros de potencia para foc_pcb, PWM en PIC16F87x y memoria local de notas.
+
+eunin-bus.js: Coordina el estado en tiempo real entre ventanas abiertas mediante EuninBus.
+
+storage-usb.js: Maneja el guardado y carga en PC o unidad USB mediante EuninStorageUSB.
+
+i18n-es-ko.js: Provee soporte técnico bilingüe Español / Coreano.
+
+Chip Studio (chip-studio/): Emula la arquitectura Harvard/RISC de 35 instrucciones del PIC16F87x, simula señales analógicas y digitales (RA0/AN0, RC2/CCP1, Vdd 2.0V–5.5V, límite de 25 mA por pin) y exporta archivos Intel .HEX.
+
+Motor Neuronal y ASIC/VLSI (neural-vlsi/): Calcula la función de entrada, el desplazamiento 
+x=g 
+ini
+​
+ −Θ 
+i
+​
+ , la activación con parámetro 
+a>0, la actualización sináptica 
+Δw 
+ij
+​
+ =σ⋅out 
+j
+​
+ ⋅(aq 
+i
+​
+ −out 
+i
+​
+ ) y genera celdas lógicas y tablas LUT para hardware.
+
+CAD 3D Studio (cad-3d-studio/): Permite inspeccionar conjuntos de mecatrónica, electrónica GaN/SiC y mecánica, ajustar el despiece explosionado, consultar planos técnicos 2D y activar «Abrir pieza trabajando» en respuesta a pulsos del bus o del usuario.
+
+Chat IA (chat.html): Interfaz conversacional local vinculada al EuninBus, al cerebro propio (EuninBrain) y al motor neuronal en español y coreano.
+
+Puente USB (bridge-usb/usb_pic_programmer.py): Verifica el checksum de archivos Intel .HEX y permite simular o enviar registros por puerto serie/USB hacia un programador ICSP
+
+
 ## Arquitectura del Repositorio
 
 ```text
@@ -47,5 +95,8 @@ EUNIN-IA/
 │   └── three.min.js                # (Opcional) Copia local de Three.js para 100% offline
 │
 └── bridge-usb/                     # Puente físico con el programador USB
+
+
+
     └── usb_pic_programmer.py       # Validador Intel HEX y envío serie/USB por ICSP
 
