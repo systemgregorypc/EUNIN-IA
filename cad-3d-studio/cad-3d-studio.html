@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EUNIN-IA · CAD 3D Studio (Mecánica, Electrónica y Mecatrónica)</title>
+  <style>
+    :root {
+      --bg: #0a0e16;
+      --panel: #121926;
+      --border: #253248;
+      --text: #e6edf7;
+      --muted: #8b9bb4;
+      --accent: #00d4ff;
+      --working: #ff5500;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); display: flex; height: 100vh; overflow: hidden; }
+    #sidebar {
+      width: 370px; background: var(--panel); border-right: 1px solid var(--border);
+      padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto;
+    }
+    header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    h1 { font-size: 15px; color: var(--accent); }
+    select, button, input[type="range"] {
+      width: 100%; background: #192334; color: var(--text); border: 1px solid var(--border);
+      padding: 8px 10px; border-radius: 6px; font-size: 12px; cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); }
+    button.working-btn { background: #7c2d12; border-color: var(--working); color: #fff; font-weight: 600; }
+    button.primary { background: #0369a1; border-color: var(--accent); font-weight: 600; }
+    .group { display: flex; flex-direction: column; gap: 6px; }
+    label { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+    .card { background: #0c121c; border: 1px solid var(--border); border-radius: 8px; padding: 11px; font-size: 12px; line-height: 1.45; }
+    .specs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+    .spec { background: #151e2e; padding: 6px 8px; border-radius: 5px; }
+    .spec span { display: block; font-size: 10px; color: var(--muted); }
+    #viewport { flex: 1; position: relative; }
+    #blueprintBox {
+      position: absolute; bottom: 16px; right: 16px; width: 295px;
+      background: rgba(10, 14, 22, 0.92); border: 1px solid var(--accent);
+      border-radius: 8px; padding: 10px; pointer-events: none;
+    }
+    #blueprintBox h3 { font-size: 11px; color: var(--accent); margin-bottom: 6px; text-transform: uppercase; }
+    #busBadge {
+      position: absolute; top: 14px; right: 16px; background: rgba(18, 25, 38, 0.9);
+      border: 1px solid var(--border); padding: 6px 10px; border-radius: 6px; font-size: 11px; color: var(--accent);
+    }
+    .ip { font-size: 10px; color: var(--muted); margin-top: auto; border-top: 1px solid var(--border); padding-top: 8px; }
+  </style>
+  <script src="../core/eunin-bus.js"></script>
+  <script src="../core/storage-usb.js"></script>
+  <script src="../core/i18n-es-ko.js"></script>
+  <script src="mechatronics-physics.js"></script>
+  <!-- Coloca three.min.js local en cad-3d-studio/three.min.js para uso 100% offline -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <aside id="sidebar">
+    <header>
+      <h1 id="appTitle">EUNIN-IA · CAD 3D</h1>
+      <select id="langSelect" style="width:auto;">
+        <option value="es">Español</option>
+        <option value="ko">한국어</option>
+      </select>
+    </header>
+
+    <div class="group">
+      <label id="lblSystem">Sistema Técnico</label>
+      <select id="systemSelect">
+        <option value="mechatronics">Mecatrónica: Servo BLDC + Control FOC</option>
+        <option value="electronics">Electrónica: Inversor GaN / SiC</option>
+        <option value="mechanics">Mecánica: Reductor Planetario</option>
+      </select>
+    </div>
+
+    <div class="group">
+      <label id="lblExplode">Despiece explosionado: <span id="explodePctLabel">0%</span></label>
+      <input type="range" id="explodeSlider" min="0" max="100" value="0" />
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+      <button id="btnWorkingPart" class="working-btn">Abrir pieza trabajando</button>
+      <button id="btnNextPart" class="primary">Siguiente pieza</button>
+    </div>
+
+    <button id="btnSaveProject">Guardar proyecto en PC / USB (.eunin)</button>
+
+    <div class="card">
+      <strong id="partName" style="color:var(--accent);"></strong>
+      <p id="partDesc" style="color:var(--muted); margin-top:4px;"></p>
+      <div class="specs" id="partSpecs"></div>
+    </div>
+
+    <div class="ip" id="ipFooter">
+      Propiedad Intelectual de José Gregorio Hernández Calderón (System Gregory PC). Prohibida su reproducción sin autorización.
+    </div>
+  </aside>
+
+  <main id="viewport">
+    <div id="busBadge">EUNIN-BUS: ACTIVO · PIC16F87x</div>
+    <div id="blueprintBox">
+      <h3 id="lblBlueprint">Plano técnico 2D</h3>
+      <svg id="blueprintSvg" width="273" height="115" viewBox="0 0 273 115"></svg>
+    </div>
+  </main>
+
+  <script>
+    const physics = new MechatronicsPhysics();
+
+    const CATALOG = {
+      mechatronics: {
+        es: "Mecatrónica: Servo BLDC + Control FOC",
+        ko: "메카트로닉스: BLDC 서보 + FOC 제어",
+        parts: [
+          {
+            id: "housing",
+            name: { es: "Carcasa CNC disipadora", ko: "CNC 방열 하우징" },
+            desc: { es: "Estructura de aluminio anodizado con blindaje EMI.", ko: "EMI 차폐 및 열 방출 알루미늄 하우징." },
+            specs: { "Aleación": "Al 6061-T6", "Tolerancia": "±0.02 mm", "Protección": "IP65", "Masa": "420 g" },
+            size: [2.4, 0.35, 2.4], pos: [0, -1.0, 0], explode: [0, -1.35, 0], color: 0x3b4d6b,
+            svg: `<rect x="18" y="18" width="237" height="78" fill="none" stroke="#00d4ff"/><text x="26" y="60" fill="#e6edf7" font-size="11">HOUSING 120x120mm | IP65</text>`
+          },
+          {
+            id: "foc_pcb",
+            name: { es: "Etapa GaN + Driver FOC", ko: "GaN 전력단 + FOC 드라이버" },
+            desc: { es: "Conmutación vectorial trifásica con transistores GaN.", ko: "GaN 소자 기반 3상 벡터 제어 회로." },
+            specs: { "Bus DC": "48 V", "PWM": "100 kHz", "Corriente": "35 A", "Eficiencia": "96.2%" },
+            size: [1.9, 0.14, 1.9], pos: [0, -0.3, 0], explode: [0, -0.25, 0], color: 0x059669,
+            svg: `<rect x="24" y="22" width="100" height="70" fill="none" stroke="#10b981"/><text x="32" y="60" fill="#10b981" font-size="10">GaN FOC 48V</text><text x="140" y="60" fill="#ff5500" font-size="11">PWM 100kHz</text>`
+          },
+          {
+            id: "gear_stage",
+            name: { es: "Tren planetario y eje", ko: "유성 기어 감속기 및 축" },
+            desc: { es: "Multiplicación de par mecánico de alta precisión.", ko: "고정밀 토크 증폭 유성 기어 어셈블리." },
+            specs: { "Relación": "1 : 18", "Torque": "24.0 Nm", "Acero": "20MnCr5", "Juego": "< 3 arcmin" },
+            size: [1.2, 0.65, 1.2], pos: [0, 0.6, 0], explode: [0, 1.6, 0], color: 0xd97706,
+            svg: `<circle cx="70" cy="57" r="34" fill="none" stroke="#00d4ff"/><circle cx="70" cy="57" r="11" fill="none" stroke="#ff5500"/><text x="120" y="60" fill="#e6edf7" font-size="11">RATIO 1:18 | 24Nm</text>`
+          }
+        ]
+      },
+      electronics: {
+        es: "Electrónica: Inversor GaN / SiC",
+        ko: "전력전자: GaN / SiC 인버터",
+        parts: [
+          {
+            id: "foc_pcb",
+            name: { es: "Puente GaN / SiC alta frecuencia", ko: "고주파 GaN / SiC 브리지" },
+            desc: { es: "Conmutación de baja pérdida para conversión de potencia.", ko: "저손실 고속 전력 변환 스위칭 모듈." },
+            specs: { "Voltaje": "650 V", "Rds(on)": "25 mΩ", "Frecuencia": "250 kHz", "Temp": "74.5 °C" },
+            size: [2.2, 0.2, 1.7], pos: [0, 0, 0], explode: [0, 0.8, 0], color: 0x0ea5e9,
+            svg: `<rect x="25" y="25" width="220" height="65" fill="none" stroke="#00d4ff"/><text x="36" y="62" fill="#00d4ff" font-size="11">GaN/SiC 650V · 250kHz</text>`
+          }
+        ]
+      },
+      mechanics: {
+        es: "Mecánica: Reductor Planetario",
+        ko: "기계: 유성 기어 감속기",
+        parts: [
+          {
+            id: "gear_stage",
+            name: { es: "Engranajes planetarios (Zr=72, Zs=18)", ko: "유성 기어 (Zr=72, Zs=18)" },
+            desc: { es: "Distribución radial de carga en tres satélites.", ko: "3개 유성 기어에 의한 하중 분산 구조." },
+            specs: { "Relación i": "5.00", "Módulo": "1.5 mm", "Dureza": "58 HRC", "RPM Max": "6,000" },
+            size: [1.8, 0.8, 1.8], pos: [0, 0, 0], explode: [0, 1.2, 0], color: 0xf59e0b,
+            svg: `<circle cx="65" cy="57" r="36" fill="none" stroke="#f59e0b"/><text x="115" y="60" fill="#e6edf7" font-size="11">i = 1 + 72/18 = 5.0</text>`
+          }
+        ]
+      }
+    };
+
+    let lang = "es";
+    let sysKey = "mechatronics";
+    let partIdx = 0;
+    let workingOpen = false;
+    let meshes = [];
+
+    const viewport = document.getElementById("viewport");
+    const hasThree = typeof THREE !== "undefined";
+    let scene, camera, renderer;
+
+    if (hasThree) {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0a0e16);
+      camera = new THREE.PerspectiveCamera(45, viewport.clientWidth / viewport.clientHeight, 0.1, 100);
+      camera.position.set(4.0, 3.2, 4.6);
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(viewport.clientWidth, viewport.clientHeight);
+      viewport.appendChild(renderer.domElement);
+      scene.add(new THREE.GridHelper(10, 20, 0x253248, 0x131b29));
+      scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+      const light = new THREE.DirectionalLight(0xffffff, 0.85);
+      light.position.set(5, 8, 6);
+      scene.add(light);
+    }
+
+    function rebuildMeshes() {
+      if (!hasThree) return;
+      meshes.forEach((m) => scene.remove(m));
+      meshes = [];
+      const parts = CATALOG[sysKey].parts;
+      parts.forEach((p, idx) => {
+        const geo = new THREE.BoxGeometry(...p.size);
+        const mat = new THREE.MeshStandardMaterial({
+          color: p.color, metalness: 0.45, roughness: 0.35, transparent: true, opacity: 0.96
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.userData = { part: p, index: idx };
+        scene.add(mesh);
+        meshes.push(mesh);
+      });
+    }
+
+    function updateSceneAndUI() {
+      const isKo = lang === "ko";
+      const parts = CATALOG[sysKey].parts;
+      const activePart = parts[partIdx % parts.length];
+      const explodeFactor = Number(document.getElementById("explodeSlider").value) / 100;
+
+      document.getElementById("appTitle").textContent = isKo ? "EUNIN-IA · 3D CAD 스튜디오" : "EUNIN-IA · CAD 3D Studio";
+      document.getElementById("lblSystem").textContent = isKo ? "기술 시스템" : "Sistema Técnico";
+      document.getElementById("lblExplode").innerHTML = (isKo ? "3D 분해도: " : "Despiece explosionado: ") + `<span id="explodePctLabel">${Math.round(explodeFactor * 100)}%</span>`;
+      document.getElementById("btnWorkingPart").textContent = workingOpen
+        ? (isKo ? "작동 부품 닫기" : "Cerrar pieza trabajando")
+        : (isKo ? "작동 부품 열기" : "Abrir pieza trabajando");
+      document.getElementById("btnNextPart").textContent = isKo ? "다음 부품" : "Siguiente pieza";
+      document.getElementById("btnSaveProject").textContent = isKo ? "PC / USB에 저장 (.eunin)" : "Guardar proyecto en PC / USB (.eunin)";
+      document.getElementById("lblBlueprint").textContent = isKo ? "2D 기술 도면" : "Plano técnico 2D";
+      document.getElementById("ipFooter").textContent = isKo
+        ? "지식재산권: José Gregorio Hernández Calderón (System Gregory PC). 무단 복제 금지."
+        : "Propiedad Intelectual de José Gregorio Hernández Calderón (System Gregory PC). Prohibida su reproducción sin autorización.";
+
+      Array.from(document.getElementById("systemSelect").options).forEach((opt) => {
+        opt.textContent = CATALOG[opt.value][lang];
+      });
+
+      document.getElementById("partName").textContent = activePart.name[lang];
+      document.getElementById("partDesc").textContent = activePart.desc[lang];
+      document.getElementById("blueprintSvg").innerHTML = activePart.svg;
+      document.getElementById("partSpecs").innerHTML = Object.entries(activePart.specs)
+        .map(([k, v]) => `<div class="spec"><span>${k}</span><strong>${v}</strong></div>`)
+        .join("");
+
+      if (hasThree) {
+        meshes.forEach((m, idx) => {
+          const p = m.userData.part;
+          const tr = physics.computePartTransform(p, explodeFactor, workingOpen, idx === partIdx);
+          m.position.set(tr.x, tr.y, tr.z);
+          m.material.opacity = tr.opacity;
+          m.material.color.setHex(tr.isHighlighted ? 0xff5500 : p.color);
+        });
+      }
+
+      if (window.EuninBus) {
+        window.EuninBus.publish("CAD_PART_UPDATE", {
+          systemKey: sysKey,
+          explodePct: Math.round(explodeFactor * 100),
+          activePartId: activePart.id,
+          openWorkingPart: workingOpen
+        });
+      }
+    }
+
+    let dragging = false, prevX = 0, prevY = 0, theta = 0.72, phi = 0.92, radius = 6.4;
+    if (hasThree) {
+      renderer.domElement.addEventListener("mousedown", (e) => { dragging = true; prevX = e.clientX; prevY = e.clientY; });
+      window.addEventListener("mouseup", () => { dragging = false; });
+      window.addEventListener("mousemove", (e) => {
+        if (!dragging) return;
+        theta -= (e.clientX - prevX) * 0.008;
+        phi = Math.max(0.25, Math.min(2.6, phi - (e.clientY - prevY) * 0.008));
+        prevX = e.clientX; prevY = e.clientY;
+      });
+    }
+
+    document.getElementById("langSelect").addEventListener("change", (e) => {
+      lang = e.target.value;
+      window.EuninBus && window.EuninBus.setLanguage(lang);
+      updateSceneAndUI();
+    });
+    document.getElementById("systemSelect").addEventListener("change", (e) => {
+      sysKey = e.target.value;
+      partIdx = 0;
+      rebuildMeshes();
+      updateSceneAndUI();
+    });
+    document.getElementById("explodeSlider").addEventListener("input", updateSceneAndUI);
+    document.getElementById("btnWorkingPart").addEventListener("click", () => {
+      workingOpen = !workingOpen;
+      updateSceneAndUI();
+    });
+    document.getElementById("btnNextPart").addEventListener("click", () => {
+      partIdx = (partIdx + 1) % CATALOG[sysKey].parts.length;
+      workingOpen = true;
+      updateSceneAndUI();
+    });
+    document.getElementById("btnSaveProject").addEventListener("click", async () => {
+      const res = await window.EuninStorageUSB.saveProject("diseno_eunin_3d.eunin");
+      alert("Guardado: " + res.target);
+    });
+
+    if (window.EuninBus) {
+      window.EuninBus.on("CHIP_PIN_UPDATE", (payload) => {
+        if (payload && payload.workingPartId) {
+          const foundIdx = CATALOG[sysKey].parts.findIndex((p) => p.id === payload.workingPartId);
+          if (foundIdx >= 0) {
+            partIdx = foundIdx;
+            workingOpen = Boolean(payload.data && payload.data.state === 1);
+            document.getElementById("busBadge").textContent =
+              `EUNIN-BUS: PIN ${payload.pin} · ${payload.data?.currentMa ?? 0} mA`;
+            updateSceneAndUI();
+          }
+        }
+      });
+    }
+
+    function loop() {
+      requestAnimationFrame(loop);
+      if (hasThree) {
+        camera.position.set(
+          radius * Math.sin(phi) * Math.cos(theta),
+          radius * Math.cos(phi),
+          radius * Math.sin(phi) * Math.sin(theta)
+        );
+        camera.lookAt(0, 0, 0);
+        renderer.render(scene, camera);
+      }
+    }
+
+    rebuildMeshes();
+    updateSceneAndUI();
+    loop();
+  </script>
+</body>
+</html>
