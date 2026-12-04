@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EUNIN-IA · Chip Studio (PIC16F87x / Analógico-Digital)</title>
+  <style>
+    :root {
+      --bg: #0a0e16;
+      --panel: #121926;
+      --border: #253248;
+      --text: #e6edf7;
+      --muted: #8b9bb4;
+      --accent: #00d4ff;
+      --ok: #10b981;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+    header {
+      background: var(--panel); border-bottom: 1px solid var(--border);
+      padding: 12px 18px; display: flex; flex-wrap: wrap; gap: 10px;
+      justify-content: space-between; align-items: center;
+    }
+    h1 { font-size: 16px; color: var(--accent); }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, select, input[type="range"] {
+      background: #192334; color: var(--text); border: 1px solid var(--border);
+      padding: 7px 11px; border-radius: 6px; font-size: 12px; cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: #0369a1; border-color: var(--accent); font-weight: 600; }
+    button.ok { background: #065f46; border-color: var(--ok); font-weight: 600; }
+    .grid {
+      display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px;
+      padding: 14px; flex: 1;
+    }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; display: flex; flex-direction: column; gap: 10px;
+    }
+    h2 { font-size: 13px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.4px; }
+    textarea {
+      width: 100%; min-height: 270px; background: #080c12; color: #a7f3d0;
+      border: 1px solid var(--border); border-radius: 6px; padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; line-height: 1.45;
+    }
+    .reg-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .reg-box { background: #0c121c; border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
+    .reg-box span { display: block; font-size: 10px; color: var(--muted); }
+    .reg-box strong { font-size: 14px; color: var(--text); }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; }
+    .ip-bar {
+      background: var(--panel); border-top: 1px solid var(--border);
+      padding: 8px 18px; font-size: 11px; color: var(--muted);
+    }
+  </style>
+  <script src="../core/eunin-bus.js"></script>
+  <script src="../core/storage-usb.js"></script>
+  <script src="../core/i18n-es-ko.js"></script>
+  <script src="pic16f87x-core.js"></script>
+  <script src="analog-mixed.js"></script>
+</head>
+<body>
+  <header>
+    <h1 id="titleMain">EUNIN-IA · Chip Studio (PIC16F87x / Analógico-Digital)</h1>
+    <div class="toolbar">
+      <select id="langSelect">
+        <option value="es">Español (ES)</option>
+        <option value="ko">한국어 (KO)</option>
+      </select>
+      <button id="btnLinkUsb">Vincular PC / USB</button>
+      <button id="btnSaveEunin" class="ok">Guardar .EUNIN</button>
+      <button id="btnExportHex" class="primary">Exportar .HEX</button>
+    </div>
+  </header>
+
+  <main class="grid">
+    <section class="card">
+      <div class="row">
+        <h2 id="lblEditor">Código Ensamblador PIC16F87x (35 Instrucciones RISC)</h2>
+        <div style="display:flex; gap:6px;">
+          <button id="btnLoadAsm">Cargar</button>
+          <button id="btnStep" class="primary">Paso (1 Ciclo)</button>
+          <button id="btnRun">Ejecutar</button>
+          <button id="btnReset">Reset</button>
+        </div>
+      </div>
+      <textarea id="asmEditor">; EUNIN-IA - Control Mixto Analógico / Digital PIC16F87x
+START:
+  MOVLW 0x00
+  MOVWF TRISC       ; PORTC como salida
+  BSF PORTC, 2      ; Activa RC2 / CCP1 (PWM / Actuador)
+  INCF 0x20, 1      ; Incrementa contador en RAM 0x20
+  GOTO START</textarea>
+    </section>
+
+    <section style="display:flex; flex-direction:column; gap:14px;">
+      <div class="card">
+        <h2 id="lblRegs">Registros y Memoria (Harvard 8-Bit)</h2>
+        <div class="reg-grid">
+          <div class="reg-box"><span>PC</span><strong id="regPc">0x0000</strong></div>
+          <div class="reg-box"><span>W REG</span><strong id="regW">0x00</strong></div>
+          <div class="reg-box"><span>PORTC</span><strong id="regPortC">0x00</strong></div>
+          <div class="reg-box"><span>RAM[0x20]</span><strong id="regRam20">0x00</strong></div>
+          <div class="reg-box"><span>STACK (8)</span><strong id="regStack">0 / 8</strong></div>
+          <div class="reg-box"><span>FLAGS Z:C</span><strong id="regFlags">0 : 0</strong></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 id="lblAnalog">Simulación Analógica y Digital (RA0/AN0 · RC2/25mA)</h2>
+        <div class="row">
+          <label>Vdd (2.0V - 5.5V): <strong id="vddVal">5.0 V</strong></label>
+          <input type="range" id="vddSlider" min="2.0" max="5.5" step="0.1" value="5.0" style="width:160px;" />
+        </div>
+        <div class="row">
+          <label>Entrada Analógica RA0/AN0: <strong id="analogVal">2.50 V (ADC: 512)</strong></label>
+          <input type="range" id="analogSlider" min="0" max="5.5" step="0.05" value="2.5" style="width:160px;" />
+        </div>
+        <div class="reg-grid" style="grid-template-columns: 1fr 1fr;">
+          <div class="reg-box"><span>RC2 PIN STATE</span><strong id="pinRc2State">LOW (0V)</strong></div>
+          <div class="reg-box"><span>PIN CURRENT (MAX 25mA)</span><strong id="pinRc2Ma">0.00 mA</strong></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="ip-bar" id="ipBar">
+    Propiedad Intelectual de José Gregorio Hernández Calderón (System Gregory PC). Prohibida su reproducción sin autorización.
+  </footer>
+
+  <script>
+    const mcu = new Pic16f87xEmulator();
+    const mixed = new AnalogMixedEngine();
+    let runTimer = null;
+
+    function refreshView() {
+      const snap = mcu.getSnapshot();
+      const ana = mixed.updateAnalog(Number(document.getElementById("analogSlider").value));
+      const rc2High = ((snap.ports.PORTC >> 2) & 1) === 1;
+      const ma = mixed.estimatePinCurrentMa(rc2High);
+
+      document.getElementById("regPc").textContent = "0x" + snap.pc.toString(16).padStart(4, "0").toUpperCase();
+      document.getElementById("regW").textContent = "0x" + snap.w.toString(16).padStart(2, "0").toUpperCase();
+      document.getElementById("regPortC").textContent = "0x" + snap.ports.PORTC.toString(16).padStart(2, "0").toUpperCase();
+      document.getElementById("regRam20").textContent = "0x" + (snap.ramSample[0] || 0).toString(16).padStart(2, "0").toUpperCase();
+      document.getElementById("regStack").textContent = snap.stackDepth + " / 8";
+      document.getElementById("regFlags").textContent = snap.status.z + " : " + snap.status.c;
+
+      document.getElementById("vddVal").textContent = mixed.vdd.toFixed(1) + " V";
+      document.getElementById("analogVal").textContent = ana.voltageV.toFixed(2) + " V (ADC: " + ana.adc10bit + ")";
+      document.getElementById("pinRc2State").textContent = rc2High ? "HIGH (" + mixed.vdd.toFixed(1) + "V)" : "LOW (0.0V)";
+      document.getElementById("pinRc2Ma").textContent = ma.toFixed(2) + " mA";
+
+      if (window.EuninBus) {
+        window.EuninBus.publish("CHIP_PIN_UPDATE", {
+          pin: "RC2_CCP1",
+          workingPartId: rc2High ? "foc_pcb" : "housing",
+          data: {
+            mode: "DIGITAL_OUT",
+            state: rc2High ? 1 : 0,
+            currentMa: ma,
+            adc10bit: ana.adc10bit
+          }
+        });
+      }
+    }
+
+    function loadCode() {
+      mcu.loadAssembly(document.getElementById("asmEditor").value);
+      refreshView();
+    }
+
+    document.getElementById("btnLoadAsm").addEventListener("click", loadCode);
+    document.getElementById("btnStep").addEventListener("click", () => {
+      if (!mcu.programLines.length) loadCode();
+      mcu.step();
+      refreshView();
+    });
+    document.getElementById("btnRun").addEventListener("click", (e) => {
+      if (runTimer) {
+        clearInterval(runTimer);
+        runTimer = null;
+        e.target.textContent = "Ejecutar";
+        return;
+      }
+      if (!mcu.programLines.length) loadCode();
+      e.target.textContent = "Pausar";
+      runTimer = setInterval(() => {
+        mcu.step();
+        refreshView();
+      }, 250);
+    });
+    document.getElementById("btnReset").addEventListener("click", () => {
+      if (runTimer) { clearInterval(runTimer); runTimer = null; document.getElementById("btnRun").textContent = "Ejecutar"; }
+      loadCode();
+    });
+
+    document.getElementById("vddSlider").addEventListener("input", (e) => {
+      const v = Number(e.target.value);
+      document.getElementById("analogSlider").max = v;
+      mixed.setVdd(v);
+      refreshView();
+    });
+    document.getElementById("analogSlider").addEventListener("input", refreshView);
+
+    document.getElementById("btnLinkUsb").addEventListener("click", async () => {
+      const res = await window.EuninStorageUSB.connectUSBOrFolder();
+      alert(res.ok ? "Vinculado a: " + res.folderName : res.message || "Listo para guardar en PC/USB.");
+    });
+
+    document.getElementById("btnSaveEunin").addEventListener("click", async () => {
+      const src = document.getElementById("asmEditor").value;
+      const hexBytes = mixed.compileAsmToHexBytes(src);
+      const res = await window.EuninStorageUSB.saveProject("circuito_pic16f87x.eunin", {
+        firmwareSource: src,
+        hexRecords: hexBytes
+      });
+      alert("Guardado en: " + res.target);
+    });
+
+    document.getElementById("btnExportHex").addEventListener("click", () => {
+      const bytes = mixed.compileAsmToHexBytes(document.getElementById("asmEditor").value);
+      window.EuninStorageUSB.exportIntelHex("pic16f87x_eunin.hex", bytes);
+    });
+
+    document.getElementById("langSelect").addEventListener("change", (e) => {
+      const isKo = e.target.value === "ko";
+      window.EuninBus && window.EuninBus.setLanguage(e.target.value);
+      document.getElementById("titleMain").textContent = isKo
+        ? "EUNIN-IA · 칩 스튜디오 (PIC16F87x / 아날로그·디지털)"
+        : "EUNIN-IA · Chip Studio (PIC16F87x / Analógico-Digital)";
+      document.getElementById("lblEditor").textContent = isKo
+        ? "PIC16F87x 어셈블리 코드 (35 RISC 명령어)"
+        : "Código Ensamblador PIC16F87x (35 Instrucciones RISC)";
+      document.getElementById("lblRegs").textContent = isKo
+        ? "레지스터 및 메모리 (하버드 8비트)"
+        : "Registros y Memoria (Harvard 8-Bit)";
+      document.getElementById("lblAnalog").textContent = isKo
+        ? "아날로그 및 디지털 시뮬레이션 (RA0/AN0 · RC2/25mA)"
+        : "Simulación Analógica y Digital (RA0/AN0 · RC2/25mA)";
+    });
+
+    loadCode();
+  </script>
+</body>
+</html>
