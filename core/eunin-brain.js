@@ -2,57 +2,93 @@
  * ============================================================================
  * ARCHIVO: core/eunin-brain.js
  * PROYECTO: EUNIN-IA (José Gregorio Hernández Calderón - System Gregory PC)
- * DESCRIPCIÓN: Cerebro propio de EUNIN-IA (fórmulas, criterios de diseño,
- *              personalidad bilingüe ES/KO y memoria local de notas).
+ * DESCRIPCIÓN: Cerebro propio de EUNIN-IA con fórmulas de nodos neuronales
+ *              híbridos, parámetros de foc_pcb / PIC16F87x, criterios de
+ *              diseño, personalidad bilingüe (ES/KO) y memoria local.
  * ============================================================================
  */
 (function (global) {
   const STORAGE_KEY = "eunin_custom_brain_notes_v1";
 
   const EUNIN_BRAIN = {
+    // ------------------------------------------------------------------------
+    // 1. PERSONALIDAD Y VOZ DE EUNIN-IA
+    // ------------------------------------------------------------------------
     personalidad: {
       nombre: "EUNIN-IA",
-      estiloES: "Núcleo soberano, técnico y práctico orientado a hardware, mecatrónica e IA propia.",
-      estiloKO: "하드웨어, 메카트로닉스 및 자체 AI를 지향하는 기술적이고 실용적인 로컬 코어입니다.",
-      saludoES: "Núcleo local y cerebro propio listos (100% offline). Puedes consultar fórmulas, diseño, usar 'guardar: <nota>' o comandos del bus.",
-      saludoKO: "로컬 코어 및 자체 브레인이 준비되었습니다 (100% 오프라인). 공식, 설계, 'guardar: <메모>' 또는 버스 명령을 입력하세요."
+      estiloES: "Núcleo soberano, técnico y práctico orientado a nodos híbridos, PIC16F87x, CAD 3D y construcción propia.",
+      estiloKO: "하이브리드 신경 노드, PIC16F87x, 3D CAD 및 자체 구축을 지향하는 기술적이고 실용적인 로컬 코어입니다.",
+      saludoES: "Núcleo local y cerebro propio listos (100% offline). Prueba consultar 'hibrido', 'foc_pcb', 'pwm', 'ohm', 'guardar: <nota>' o comandos del bus.",
+      saludoKO: "로컬 코어 및 자체 브레인이 준비되었습니다 (100% 오프라인). 'hibrido', 'foc_pcb', 'pwm', 'ohm', 'guardar: <메모>' 또는 버스 명령을 사용해 보세요."
     },
 
+    // ------------------------------------------------------------------------
+    // 2. FÓRMULAS PROPIAS (NODOS NEURONALES HÍBRIDOS, FOC_PCB, PIC Y LEY DE OHM)
+    // ------------------------------------------------------------------------
     formulas: [
       {
-        claves: ["peso", "neuronal", "wij", "delta", "aprendizaje", "가중치"],
-        titulo: "Actualización de peso neuronal (VLSI / Híbrido)",
-        expresion: "w_new = w_old + lr * error * entrada",
-        nota: "Mantén lr controlado para estabilizar la convergencia en nodos híbridos."
+        claves: ["hibrido", "hybrid", "nodo", "entrada", "x", "pesos", "wij", "neuronal"],
+        titulo: "Entrada Ponderada del Nodo Híbrido (x)",
+        expresion: "x = Σ(w_i * e_i) - θ   (con modulación α y ruido/sigma σ en etapa híbrida)",
+        nota: "Combina entradas ponderadas w_i * e_i con el umbral θ y parámetros de modulación α / σ del nodo."
       },
       {
-        claves: ["ohm", "resistencia", "corriente", "voltaje", "ley de ohm"],
-        titulo: "Ley de Ohm",
-        expresion: "V = I * R   |   I = V / R   |   R = V / I",
-        nota: "Comprueba siempre límites de corriente en pines del PIC16F87x (~25 mA máx por pin)."
+        claves: ["sigmoide", "sigmoid", "activacion", "salida", "y", "umbral", "theta"],
+        titulo: "Activación Sigmoide del Nodo Híbrido (y)",
+        expresion: "y = 1 / (1 + e^(-k * x))   |   error = objetivo - y",
+        nota: "Mantiene la salida acotada entre 0 y 1 para evaluar respuesta continua antes de ajustar pesos."
       },
       {
-        claves: ["pwm", "ccp1", "rc2", "frecuencia", "timer2", "pic"],
-        titulo: "Período PWM en PIC16F87x (CCP1 / Timer2)",
-        expresion: "PWM_Period = (PR2 + 1) * 4 * Tosc * TMR2_Prescale",
-        nota: "Útil para ajustar frecuencia en RC2_CCP1 sin perder resolución de ciclo útil."
+        claves: ["aprendizaje", "entrenar", "delta", "dw", "w_new", "gradiente", "lr"],
+        titulo: "Actualización de Pesos en Aprendizaje Híbrido (Δw_ij)",
+        expresion: "Δw_ij = lr * error * entrada_j   |   w_new = w_old + Δw_ij",
+        nota: "Publica los nuevos pesos y Δw en EuninBus (NEURAL_UPDATE) para reflejarlos en telemetría viva."
+      },
+      {
+        claves: ["foc_pcb", "foc", "pcb", "potencia", "watts", "corriente", "voltaje"],
+        titulo: "Potencia y Carga en Etapa / Circuito foc_pcb",
+        expresion: "P = V * I   |   I = P / V   |   R_carga = V^2 / P",
+        nota: "Verifica tensión de alimentación, caída en etapa de conmutación y corriente máxima antes de energizar foc_pcb."
+      },
+      {
+        claves: ["pwm", "ccp1", "rc2", "frecuencia", "timer2", "pic", "ciclo util", "duty"],
+        titulo: "Período PWM y Ciclo Útil en PIC16F87x (RC2_CCP1)",
+        expresion: "T_pwm = (PR2 + 1) * 4 * Tosc * Prescale   |   Duty = (CCPR1L:CCP1CON<5:4>) * Tosc * Prescale",
+        nota: "Controla la entrega de energía en RC2_CCP1 ajustando el ciclo útil sin exceder límites térmicos del circuito."
+      },
+      {
+        claves: ["ohm", "resistencia", "corriente", "voltaje", "ley de ohm", "divisor"],
+        titulo: "Ley de Ohm y Divisor de Tensión",
+        expresion: "V = I * R   |   I = V / R   |   V_out = V_in * (R2 / (R1 + R2))",
+        nota: "Cuida la corriente por pin del PIC16F87x y la disipación en resistencias limitadoras o divisores."
       }
     ],
 
+    // ------------------------------------------------------------------------
+    // 3. IDEAS Y CRITERIOS DE DISEÑO PROPIOS
+    // ------------------------------------------------------------------------
     diseno: [
       {
-        claves: ["3d", "cad", "foc_pcb", "despiece", "mecatronica", "interfaz"],
-        titulo: "Criterio de Diseño — Simulación 3D y Mecatrónica",
-        idea: "Separar el estado físico/eléctrico (EuninBus) de la vista 3D permite simular piezas como foc_pcb con bajo consumo de recursos."
+        claves: ["3d", "cad", "foc_pcb", "despiece", "pieza", "mecatronica", "interfaz"],
+        titulo: "Criterio de Diseño — CAD 3D, Despiece y foc_pcb",
+        idea: "Desacoplar el estado del bus (EuninBus) de la escena 3D permite inspeccionar foc_pcb, alternar despiece y abrir piezas de trabajo sin bloquear la UI."
       },
       {
-        claves: ["pic16f87x", "pic16f877a", "chip", "microcontrolador", "puerto"],
-        titulo: "Criterio de Diseño — Arquitectura PIC16F87x",
-        idea: "Sincronizar registros TRIS/PORT y telemetría de corriente antes de activar etapas de potencia."
+        claves: ["pic16f87x", "pic16f877a", "chip", "microcontrolador", "puerto", "rc2"],
+        titulo: "Criterio de Diseño — Control y Telemetría PIC16F87x",
+        idea: "Centralizar el estado de pines como RC2_CCP1 y su corriente en mA dentro del bus garantiza coherencia entre simulación, chat y guardado .EUNIN."
+      },
+      {
+        claves: ["offline", "local", "arquitectura", "modulo", "memoria", "eunin"],
+        titulo: "Criterio de Diseño — Núcleo 100% Local y Modular",
+        idea: "Separar fórmulas, reglas y memoria en core/eunin-brain.js mantiene el chat rápido, portable en USB/Git y sin dependencias externas."
       }
     ]
   };
 
+  /**
+   * Lee notas adicionales guardadas por el usuario en localStorage.
+   */
   function getSavedNotes() {
     try {
       return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
@@ -61,6 +97,9 @@
     }
   }
 
+  /**
+   * Guarda una nueva nota en la memoria local del navegador.
+   */
   function saveNote(text) {
     const notes = getSavedNotes();
     notes.push({
@@ -70,18 +109,51 @@
     localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
   }
 
+  /**
+   * Calcula valores rápidos cuando el usuario introduce parámetros numéricos
+   * como "v=12 r=470" (Ley de Ohm) o "v=12 i=0.5" / "p=6 v=12" (foc_pcb / potencia).
+   */
   function calcularRapido(lower) {
     const matchV = lower.match(/\bv\s*=\s*(\d+(?:\.\d+)?)/);
     const matchR = lower.match(/\br\s*=\s*(\d+(?:\.\d+)?)/);
+    const matchI = lower.match(/\bi\s*=\s*(\d+(?:\.\d+)?)/);
+    const matchP = lower.match(/\bp\s*=\s*(\d+(?:\.\d+)?)/);
+
+    const resultados = [];
+
     if (matchV && matchR) {
       const v = parseFloat(matchV[1]);
       const r = parseFloat(matchR[1]);
       if (r > 0) {
         const i = v / r;
-        return `[Cálculo Ohm] V = ${v} V, R = ${r} Ω → I = ${i.toFixed(4)} A (${(i * 1000).toFixed(2)} mA)`;
+        const p = v * i;
+        resultados.push(
+          `[Cálculo Ohm / foc_pcb] V=${v}V, R=${r}Ω → I=${i.toFixed(4)}A (${(i * 1000).toFixed(2)}mA), P=${p.toFixed(4)}W`
+        );
       }
     }
-    return null;
+
+    if (matchV && matchI && !matchR) {
+      const v = parseFloat(matchV[1]);
+      const i = parseFloat(matchI[1]);
+      const p = v * i;
+      resultados.push(
+        `[Cálculo Potencia foc_pcb] V=${v}V, I=${i}A → P=${p.toFixed(4)}W`
+      );
+    }
+
+    if (matchP && matchV && !matchI) {
+      const p = parseFloat(matchP[1]);
+      const v = parseFloat(matchV[1]);
+      if (v > 0) {
+        const i = p / v;
+        resultados.push(
+          `[Cálculo Corriente foc_pcb] P=${p}W, V=${v}V → I=${i.toFixed(4)}A (${(i * 1000).toFixed(2)}mA)`
+        );
+      }
+    }
+
+    return resultados.length > 0 ? resultados.join("\n") : null;
   }
 
   global.EuninBrain = {
@@ -99,11 +171,14 @@
       };
     },
 
+    /**
+     * Consulta el cerebro propio según el texto ingresado, el estado del bus y el idioma.
+     */
     async query(rawText, busState = {}, lang = "es") {
       const text = (rawText || "").trim();
       const lower = text.toLowerCase();
 
-      // Guardar nueva nota en la memoria local del navegador
+      // Guardar nota en memoria local
       if (lower.startsWith("guardar:") || lower.startsWith("recordar:")) {
         const nota = text.replace(/^(guardar:|recordar:)/i, "").trim();
         if (!nota) return "Escribe el texto después de 'guardar:' para almacenarlo en tu cerebro propio.";
@@ -120,18 +195,18 @@
 
       const salidas = [];
 
-      // 1. Cálculos numéricos directos
+      // 1. Cálculos directos si hay variables V, R, I o P
       const calc = calcularRapido(lower);
       if (calc) salidas.push(calc);
 
-      // 2. Fórmulas propias
+      // 2. Coincidencias en fórmulas propias
       EUNIN_BRAIN.formulas
         .filter((f) => f.claves.some((k) => lower.includes(k)))
         .forEach((f) => {
           salidas.push(`[Fórmula · ${f.titulo}]\n${f.expresion}\nNota: ${f.nota}`);
         });
 
-      // 3. Criterios de diseño propios
+      // 3. Coincidencias en criterios de diseño propios
       EUNIN_BRAIN.diseno
         .filter((d) => d.claves.some((k) => lower.includes(k)))
         .forEach((d) => {
@@ -145,8 +220,15 @@
           salidas.push(`[Nota Guardada]\n${n.texto}`);
         });
 
-      // Si no hubo coincidencia en el cerebro propio, devuelve null para que actúe el respaldo neuronal
+      // Si no hubo coincidencia, devolver null para permitir el respaldo neuronal del chat
       if (salidas.length === 0) return null;
+
+      // Incluir breve referencia de contexto del bus si existe pieza o modelo activo
+      if (busState && (busState.cad3d?.activePartId || busState.chip?.model)) {
+        const part = busState.cad3d?.activePartId || "foc_pcb";
+        const chip = busState.chip?.model || "PIC16F877A";
+        salidas.push(`[Contexto Bus] Pieza activa: ${part} · Chip: ${chip}`);
+      }
 
       const firma = lang === "ko" ? EUNIN_BRAIN.personalidad.estiloKO : EUNIN_BRAIN.personalidad.estiloES;
       salidas.push(`— ${EUNIN_BRAIN.personalidad.nombre}: ${firma}`);
